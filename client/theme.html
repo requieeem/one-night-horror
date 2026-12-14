@@ -1,0 +1,16 @@
+<style>
+.cover nav button{padding-block:.36vh}
+#ui[data-screen=room]{justify-content:flex-start;background:linear-gradient(90deg,#020609f9,#04080acb 46%,transparent);backdrop-filter:none}
+#ui[data-screen=room] section{width:min(630px,96vw)}
+#ui[data-screen=skin]{align-items:flex-end;background:linear-gradient(90deg,#060a0ed9,transparent);padding-left:4vw}
+#ui[data-screen=skin] section{background:#05070a88;width:min(350px,48vw)}
+#ui input[type=text]{width:100%;max-width:none;background:#10181d;color:white;outline:none;border:0;border-bottom:1px solid #9baeba;padding:12px;user-select:text;touch-action:auto}
+#ui .row button{font-size:12px;padding:10px 6px}
+.survivor{display:flex;align-items:center;gap:10px;padding:6px 0;border-bottom:1px solid #8796a137}
+.survivor b{flex:1;overflow-wrap:anywhere}.swatch{width:24px;height:28px;border-bottom:2px solid white}
+#messages{height:95px;overflow:auto;overflow-wrap:anywhere;touch-action:pan-y;user-select:text}
+#netBar{position:fixed;top:max(3%,env(safe-area-inset-top));left:4%;font:12px monospace;pointer-events:none;text-shadow:1px 1px 3px #000;max-width:49%}
+#teamBtn{pointer-events:auto;color:#fff;background:#07141dcc;padding:9px}
+@media(max-height:490px){.cover nav button{padding-block:.18vh}.cover h1{font-size:9vh}.cover h3{margin:1vh 0}.meta{font-size:8px}}
+@media(max-width:600px){.cover nav button{min-height:4.55vh}.cover h1{font-size:min(14vw,9vh)}#ui[data-screen=skin] section{width:100%;max-height:36vh}.meta{white-space:normal;max-width:91%}}
+</style><div id="netBar"></div>
