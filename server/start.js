@@ -4,7 +4,7 @@ const port=Number(process.env.PORT||3000),allow=(process.env.ALLOWED_ORIGINS||('
 const rooms=new Map(),clients=new Set(),id=()=>crypto.randomBytes(18).toString('base64url')
 function text(s,n){return typeof s==='string'?s.replace(/[\x00-\x1f<>\u202a-\u202e]/g,'').trim().slice(0,n):''}
 function number(n,a,b){return Number.isInteger(n)&&n>=a&&n<=b?n:a}
-function opts(a){return {max:number(a.max,2,6),diff:number(a.diff,0,2),public:a.public===true,ff:a.ff===true&&!a.public,rejoin:a.rejoin!==false,name:text(a.name,22)||'Night'}}
+function opts(a){return {holiday:a.holiday!==false,max:number(a.max,2,6),diff:number(a.diff,0,2),public:a.public===true,ff:a.ff===true&&!a.public,rejoin:a.rejoin!==false,name:text(a.name,22)||'Night'}}
 function blast(r,a){for(let m of r.members)m.ws?.send(a)}
 function lobby(r){blast(r,{k:'room',code:r.code,host:r.host,config:r.config,list:r.members.map(({id,name,skin,ready,ws,mic})=>({id,name,skin,ready,mic,connected:!!ws})),playing:!!r.game})}
 function remove(c,final=false){
@@ -24,7 +24,7 @@ function message(c,a){
  if(!r){
  if(k!=='reconnect'&&now-(c.lastTry||0)<300)return err('invalid')
  c.lastTry=now
- if(a.vsn!==21)return err('version')
+ if(a.vsn!==22)return err('version')
  if(k==='list')return c.send({k:'list',rooms:[...rooms.values()].filter(x=>x.config.public&&!x.game).map(x=>[x.code,x.config.name,x.members.length,x.config.max,x.config.diff])})
  if(k==='create'){
  if(rooms.size>=Number(process.env.MAX_ROOMS||24))return err('full')

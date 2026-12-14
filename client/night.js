@@ -43,7 +43,9 @@ let {yaw,pitch,f}=view,x=e.x-cam.x,z=e.z-cam.z,y=e.y+.95-cam.y,q=x*sin(yaw)-z*co
 if(d<.3||ray(cam,pt(e.x,e.y+1.2,e.z)))return
 let scale=h*f/(2*d),X=w*.5+(x*cos(yaw)+z*sin(yaw))*scale,Y=h*.5-(y*cos(pitch)-q*sin(pitch))*scale
 let u=e.gone?age/1.03:1-age/1.03
-ctx.save();ctx.globalAlpha=sin(pi*age/1.03)*.84
+ctx.save();ctx.globalAlpha=sin(pi*age/1.03)*.91
+if(!low&&opt.flicker){let s=min(180,scale*.98);ctx.drawImage(cv,(X-s)*cv.width/w,(Y-s)*cv.height/h,s*2*cv.width/w,s*2*cv.height/h,X-s+sin(age*18)*4,Y-s,s*2,s*2)}
+
 for(let j=0;j<(low?16:54);j++){
 let a=X+scale*sin(j*5+u*3)*(.21+.67*u),b=Y+scale*(cos(j*17)*.87-u*.71),r=scale*(.28+.17*sin(j)+u*.19)
 let c=ctx.createRadialGradient(a,b,0,a,b,r);c.addColorStop(0,'#020308');c.addColorStop(.5,'#080810ad');c.addColorStop(1,'#16192700')

@@ -7,7 +7,7 @@ async function open(){
  await new Promise((yes,no)=>{w.onopen=yes;w.onerror=()=>no(Error('socket'))})
  let history=[]
  w.onmessage=a=>{let q=JSON.parse(a.data);if(q.k==='snap')q.objects??=w.snap?.objects;history.push(q);w[q.k]=q}
- w.post=(k,o)=>w.send(JSON.stringify({...o,k,vsn:21}))
+ w.post=(k,o)=>w.send(JSON.stringify({...o,k,vsn:22}))
  w.until=async f=>{for(let i=0;i<300;i++){if(f(w))return;await wait(20)}throw Error('timeout '+history.slice(-3).map(q=>q.k))}
  return w}
 async function test(){
@@ -40,9 +40,21 @@ async function test(){
  let previous=c.joined;c.close();await wait(130);c=await open();c.post('reconnect',previous);await c.until(q=>q.snap)
  assert.equal(c.joined.id,previous.id);assert.equal(c.snap.players[0].cell,0)
  await wait(700);c.post('help',{id:y.id});await c.until(q=>q.snap.players[1].hp>0);assert(x.friend)
- y.down=m.g.t+.06;y.hp=0;await wait(190);assert(b.snap.players[1].dead)
+ assert(y.used)
+ const join2=b.joined;b.close();await wait(160);let guest=await open();guest.post('reconnect',join2);await guest.until(w=>w.snap)
+ assert(guest.snap.players[1].used)
+ place(x,0,10);x.y=0;await wait(520);c.post('sos')
+ await guest.until(w=>w.snap.state.unit?.stage==='dial')
+ let callTime=m.g.unit.t
+ let auth=c.joined;c.close();await wait(140);c=await open();c.post('reconnect',auth);await c.until(q=>q.snap)
+ assert.equal(c.snap.state.unit.t,callTime)
+ m.g.t=m.g.unit.eta-.08
+ await c.until(w=>w.snap.state.unit?.team.length===2)
+ await guest.until(w=>w.snap.state.unit?.team.length===2)
+ assert.equal(c.snap.state.unit.t,guest.snap.state.unit.t)
+ y.down=m.g.t+.06;y.hp=0;await wait(240);assert(guest.snap.players[1].dead)
  assert(!m.e.gone);m.g.t=1440;await c.until(q=>q.snap.ended===1)
- console.log('PASS six, lobby, chat, authority, movement, doors, pickup race, give, FF, reconnect, revive, death, dawn')
+ console.log('PASS six, lobby, chat, authority, movement, doors, pickup race, give, FF, reconnect, patrol, revive, death, dawn')
  process.exit(0)}
 test().catch(e=>{console.error(e);process.exit(1)})
 

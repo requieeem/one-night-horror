@@ -13,3 +13,39 @@ html,body{overscroll-behavior:none;-webkit-user-select:none}
 #ui[data-screen=shortcuts] section{background:#0a121ce8;padding:15px}
 @media(pointer:coarse){#tip{max-width:53vw;font-size:12px;padding:5px 8px}#phone button{min-height:41px}#stats{position:absolute;left:4vw;bottom:1vh;font-size:10px}#stats i{width:76px}#ui section{max-height:89dvh}#ui section button{min-height:35px}#ui label{font-size:14px}#ui .row button{letter-spacing:.04em}}
 </style>
+<style>
+:root{--vw:100vw;--vh:100dvh;--ox:0px;--oy:0px;--l:env(safe-area-inset-left,0px);--r:env(safe-area-inset-right,0px);--b:env(safe-area-inset-bottom,0px);--t:env(safe-area-inset-top,0px)}
+body #world,body #rain,body #ui,body #hud{inset:auto;left:var(--ox);top:var(--oy);width:var(--vw);height:var(--vh)}
+body #touch{inset:auto;left:calc(var(--ox) + var(--l));top:calc(var(--oy) + var(--t));width:calc(var(--vw) - var(--l) - var(--r));height:calc(var(--vh) - var(--t) - var(--b))}
+body #touch button{max-width:none;min-width:0;min-height:0;margin:0;line-height:1}
+body #touch button:before{display:none}
+#touch #mb18{font-size:calc(var(--s)*.61)}
+#touch.left button:active{transform:scaleX(-1) scale(.93)}
+body #ui section{max-height:calc(var(--vh) - var(--t) - var(--b) - 12px);overflow:auto;touch-action:pan-y}
+body #ui section *{touch-action:pan-y}
+body #ui input[type=range]{touch-action:none}
+body #ui.editor{align-items:flex-start}
+@media(max-height:480px){body #ui{padding-block:3px}body #ui .cover{max-height:var(--vh);overflow:auto;touch-action:pan-y}body #ui .cover *{touch-action:pan-y}body #ui nav button{min-height:30px}}
+</style>
+<div id="response" hidden></div><style>
+#response{position:fixed;z-index:32;top:calc(var(--t) + 6px);left:50%;transform:translateX(-50%);pointer-events:none;width:max-content;max-width:47vw;background:#061619eb;color:#ffedca;padding:7px 12px;font:clamp(11px,2vh,15px)/1.26 system-ui;text-align:center;border-bottom:1px solid #b59b5d}
+#ui[data-screen=phone]~#response{max-width:50vw}
+body.snow #ui{background-color:#04201919}
+.snow .cover h1 span{color:#ba4750}.snow h2,.snow .eyebrow,.snow .cover h3,.snow #ui small,.snow .meta b{color:#ebcc8c}
+.snow .cover h3:before{content:'❄  ';color:#ebcc8c}
+.snow #ui button:hover,.snow #ui button.active{color:#fce1aa;background-color:#13443460}
+#ui[data-screen=pin]{justify-content:center;align-items:center;background:#030a11bc;padding:0}
+#ui .pad{width:min(330px,89vw);padding:9px 18px;background:#101b1e;border-top:2px solid #dcbe82}
+#digits{display:block;color:#fed690;letter-spacing:.17em;font:20px monospace;text-align:center;padding:6px}
+#ui .pad>div:first-of-type{display:grid;grid-template-columns:repeat(3,1fr);gap:4px}
+#ui .pad button{min-height:30px;height:clamp(32px,10vh,60px);padding:2px 4px;background:#203437;text-align:center;font-size:14px;letter-spacing:.02em}
+#ui .pad button:active{background:#805040}
+body #netBar{top:calc(var(--t) + 6px);left:calc(var(--l) + 6px);max-width:36vw}
+@media(max-height:460px){#ui .pad button{min-height:29px}#response{top:auto;bottom:calc(5px + var(--b));max-width:37vw}}
+</style>
+<style>
+body #ui #phone{overflow-y:auto;max-height:calc(var(--vh) - var(--b) - var(--t) - 14px);animation:raisePhone .21s ease-out}
+@keyframes raisePhone{from{opacity:.12;transform:translateY(10px)}}
+body #ui #phone>button:nth-of-type(2){color:#f5c595;background:#b55d4430;border-left:2px solid #bb604e;padding:9px 11px}
+@media(max-height:480px){body #ui #phone{padding:21px 19px 13px}body #ui #phone h2{margin:4px 0;font-size:18px}body #ui #phone>button:not(.xphone){min-height:34px;padding-block:5px}}
+</style>

@@ -10,7 +10,7 @@ edit("function answer(yes){","function answer(yes){if(online){send('answer',{i:y
 edit("g.silent=!g.silent;phone()","g.silent=!g.silent;if(online)send('mute',{i:g.silent});phone()")
 edit("g.vol=+this.value","g.vol=+this.value;if(online)send(\\'vol\\',{i:g.vol})")
 edit("g.flash=!g.flash;phone()","g.flash=!g.flash;if(online)send('flash');phone()")
-edit("resume();if(inside(p))","resume();if(online)return send('sos');if(inside(p))")
+
 edit("btn('lockPhone'","(online?btn('chat',chat):'')+btn('lockPhone'")
 edit("p.slot=j;bag()","p.slot=j;if(online)send('slot',{i:a});bag()")
 edit("resume();use()})+btn('discard'","resume();if(online)send('use',{i});else use()})+(online?btn('shareItem',team):btn('discard'")

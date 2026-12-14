@@ -6,6 +6,8 @@ const players=members.map(({id,skin},i)=>{
  if(!pos)throw Error('spawn')
  return {...p,id,skin,x:pos.x,z:pos.z,bag:[],counts:{},in:[0,0,pi,-.38],phone:false,batt:100,vol:70,silent:false,flash:false,hp:100,logs:[],texts:[],next:0,cell:0}
 })
+g.holiday=config.holiday!==false
+for(let i=0;i<Math.ceil(players.length/2);i++)add(9,14.94,.958,-2.04+.96*i)
 e.hp+=floor((players.length-1)/2);g.entry*=1-.035*(players.length-2)
 function finish(n){if(ended===null)ended=n}
 function tone(f,d,v,o){if(o&&events.length<16)events.push(['sound',f,d||.2,min(v||.1,.28),o.x,o.y,o.z])}
@@ -13,7 +15,7 @@ function alarm(){events.push(['heard',p.id])}
 function msg(k){if(typeof k==='string')events.push(['msg',p.id,k])}
 function item(){return null}
 function eye(v){return pt(v.x,v.y+(v.down?.36:v.low?.91:1.62),v.z)}
-function down(v){v.hp=0;v.down=g.t+40;v.hide=0;v.low=true;v.flash=false;v.phone=false;v.aiding=0}
+function down(v){v.air=v.up=0;if(v.used){v.dead=true;v.hp=v.down=0;return}v.hp=0;v.down=g.t+40;v.hide=0;v.low=true;v.flash=false;v.phone=false;v.aiding=0}
 function near(v,w){return dist(v,w)<2.25&&!ray(eye(v),eye(w))}
 function select(v){p=v;cam=eye(p);g.batt=p.batt;g.flash=p.flash}
 function input(id,a){
@@ -30,6 +32,7 @@ function act(v,a){
  if(v.dead||v.down)return
  select(v)
  let k=a.k,i=a.i,w=players.find(x=>x.id===a.id&&x!==v&&!x.dead)
+ if(k==='jump'){startLeap(v);return}
  if(k==='phone'){p.phone=!!i&&!!p.batt;return}
  if(k==='mute'){p.silent=!!i;return}
  if(k==='vol'){if(Number.isFinite(i))p.vol=clamp(i,0,100);return}
@@ -41,7 +44,7 @@ function act(v,a){
  p.next=g.t+.18;p.hand=g.t+.45
  if(k==='low'&&!p.hide)p.low=!p.low
  if(k==='flash'&&p.batt)p.flash=!p.flash
- if(k==='sos'&&p.batt){if(inside(p))msg('signal');else if(g.t<g.entry)msg('early');else{g.aid||=g.t+65;msg('sent')}}
+ if(k==='sos'&&p.batt)callHelp(p);if(k==='code')lift(p,i,players)
  if(k==='interact'){
  target=aim()
  if(!p.hide&&target&&hideouts.includes(target)&&players.some(q=>q.hide===hideouts.indexOf(target)+1))return
@@ -74,19 +77,19 @@ function walk(v,dt){
  if(v.dead)return
  select(v)
  let [x,z,y,t,r,b,seq]=p.in
- if(!p.hide){p.yaw=y;p.pitch=t}
+ if(!p.hide&&!(p.transit>g.t)){p.yaw=y;p.pitch=t}
  p.seq=seq
  if(p.aiding){let w=players.find(q=>q.id===p.aiding);if(!w?.down||w.dead||!near(p,w))p.aiding=0
- else if(g.t>=p.until){w.down=0;w.hp=48;w.low=false;p.aiding=0;p.friend=true}}
- if(p.hide||p.phone||p.aiding||g.t-p.inputAt>.35)x=z=0
+ else if(g.t>=p.until){w.used=true;w.down=0;w.hp=48;w.low=false;p.aiding=0;p.friend=true}}
+ if(p.transit>g.t||p.hide||p.phone||p.aiding||g.t-p.inputAt>.35)x=z=0
  let l=hypot(x,z),run=r&&!p.low&&p.st>1&&l>.05,s=(p.down?.38:run?4.6:p.low?1.16:2.51)/max(1,l)*(p.hp>0&&p.hp<25?.82:1)
  let a=pt(p.x,p.y,p.z)
  move(p,(cos(y)*x+sin(y)*z)*s*dt,(sin(y)*x-cos(y)*z)*s*dt)
  for(let q of players)if(q!==p&&!q.dead&&!q.hide&&!p.hide&&abs(p.y-q.y)<1.3){
  let dx=p.x-q.x,dz=p.z-q.z,d=hypot(dx,dz)
  if(d<.5){move(p,dx*(.5-d)/(d||1),dz*(.5-d)/(d||1));if(hypot(p.x-q.x,p.z-q.z)<.46)Object.assign(p,a)}}
- let ds=dist(p,a);p.phase=(p.phase||0)+ds*4.38;p.gait=mix(p.gait||0,clamp(ds/dt/2),dt*9);p.sprint=run?1:0
- p.bob+=ds*4;if(p.bob>pi){p.bob-=pi;pulse(p,run?14:p.low?1.75:7);tone(84,.17,.16,p)}
+ leapStep(v,dt);let ds=dist(p,a);p.phase=(p.phase||0)+ds*4.38;p.gait=mix(p.gait||0,clamp(ds/dt/2),dt*9);p.sprint=run?1:0
+ p.bob+=ds*4;if(p.bob>pi&&!p.air){p.bob-=pi;pulse(p,run?14:p.low?1.75:7);tone(84,.17,.16,p)}
  p.st=clamp(p.st+dt*(run?-10:6),0,100)
  p.breath=clamp(p.breath+dt*(p.hide&&b?-9:4),0,100)
  if(p.hide&&(!b||p.breath<1)&&g.t>(p.nextBreath||0)){p.nextBreath=g.t+2;pulse(p,2.4)}
@@ -98,7 +101,7 @@ function walk(v,dt){
 function tick(dt){
  if(ended!==null)return
  g.t+=dt;clock=g.t
- for(let v of players)walk(v,dt)
+ for(let v of players)walk(v,dt);progressWorld(dt,players)
  for(let [v,a] of commands)act(v,a);commands=[]
  let live=players.filter(v=>!v.dead&&!v.down)
  if(!live.length)return finish(0)
@@ -106,8 +109,8 @@ function tick(dt){
  for(let q of live){
  let d=dist(e,q),f=wrap(Math.atan2(q.x-e.x,q.z-e.z)-e.rot)
  g.flash=q.flash
- let visible=!q.hide&&d<(lit(q)?13:7)*(q.low?.72:1)+(q.flash?4:0)&&(abs(f)<1.13||d<1.45)&&!ray(pt(e.x,e.y+1.65,e.z),eye(q))
- let score=(visible?100-d:0)+(q.id===focusId?1:0)+(q.hide&&e.state==='check'&&e.check===q.hide-1?2:0)
+ let visible=vision(q)
+ let score=(visible?100-d+(d<1.4?35:0):basement(q)?-10:0)+(q.id===focusId&&d>1.45?3:0)+(q.hide&&e.state==='check'&&e.check===q.hide-1?2:0)
  if(score>best){best=score;chosen=q}}
  if(chosen.id!==focusId)e.susp*=.65
  focusId=chosen.id;select(chosen);blackout();environment(dt);for(let q of players)mendStep(q,players)
@@ -123,11 +126,11 @@ function tick(dt){
  if(n===3)g.silence=g.t+6
  if(n===4){g.lightning=.27;tone(96,3,.23,pick(lamps))}
  if(g.diff!==2)g.weather=pick([0,2,3,4])}
- if(g.aid&&g.t>=g.aid)finish(3);if(g.t>=1440)finish(1)
+ if(g.t>=1440)finish(1)
 }
 function snapshot(){
  let {route,goal,visits,trail,checked,last,heard,...npc}=e
- let state={marks:g.marks,blackout:g.blackout,t:g.t,diff:g.diff,weather:g.weather,lightning:g.lightning,silence:g.silence,entry:g.entry,aid:g.aid,signalStage:g.signalStage,thrown:g.thrown,dust:g.dust}
+ let state={intro:g.intro,unit:g.unit&&{...g.unit,team:g.unit.team.map(({route,...q})=>q)},cool:g.cool,savedByPolice:g.savedByPolice,green:g.green,holiday:g.holiday,sleigh:g.sleigh,dimUntil:g.dimUntil,marks:g.marks,blackout:g.blackout,t:g.t,diff:g.diff,weather:g.weather,lightning:g.lightning,silence:g.silence,entry:g.entry,aid:g.aid,signalStage:g.signalStage,thrown:g.thrown,dust:g.dust}
  return {k:'snap',state,npc,players:players.map(({in:input,...v})=>v),objects:objs.map(o=>o.type==='door'?[o.a,o.to,o.lock,o.hits,o.swing,o.repairs]:o.type==='chair'?[o.x,o.z]:+!!o.on),loot,events:events.splice(0),ended}}
 return {players,input,tick,snapshot,g,e,objs,loot,free,doors,grid,pulse,ai,aim}
 

@@ -4,7 +4,7 @@ for(let diff=0;diff<3;diff++){
  const tick=n=>{while(n--)m.tick(1/30)}
  function act(k='interact',i=0){m.input('a',{k,i});tick(1)}
  function place(x,y,z,pitch){Object.assign(a,{x,y,z,in:[0,0,Math.PI/2,pitch,0,0,1]})}
- tick(99);assert(m.g.blackout)
+ m.g.entry=8;tick(99);assert(m.g.blackout)
  const o=m.doors.find(q=>q.x===-2&&q.z===3&&q.y>3)
  o.hits=4
  place(-3.65,3,3,-.31);act();assert(a.repair)

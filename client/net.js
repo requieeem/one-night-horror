@@ -60,7 +60,7 @@ const esc=x=>String(x??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replac
 const field=(k,v,max=18)=>'<label>'+T(k)+'<input type=text maxlength="'+max+'" id="n'+k+'" value="'+esc(v)+'"></label>'
 const row=x=>'<div class=row>'+x+'</div>'
 function invited(){let code=new URLSearchParams(location.search).get('room');if(code)joinScreen(code)}
-function send(k,o={}){if(socket?.readyState===1&&socket.bufferedAmount<32768)socket.send(JSON.stringify({...o,k,vsn:21}))}
+function send(k,o={}){if(socket?.readyState===1&&socket.bufferedAmount<32768)socket.send(JSON.stringify({...o,k,vsn:22}))}
 function disconnect(){stopMic();if(socket){send('leave');socket.onclose=null;socket.close()}socket=null;online=false;room=null;token=null;mine=null;remote=null;roster=[];historyNet=[];retry=0;$('netBar').innerHTML=''}
 function leaveRoom(){disconnect();main()}
 function failure(k){disconnect();mode='menu';page('coop',()=>'<p>'+T(k)+'</p>',hub)}
@@ -81,9 +81,9 @@ setInterval(()=>{if(socket)send('ping',{time:Date.now()})},3000)
 function hub(){disconnect();mode='menu';page('hub',()=>btn('create',()=>configScreen())+btn('join',()=>joinScreen(''))+btn('publicList',()=>connect('list'))+btn('skin',()=>wardrobe(hub))+btn('network',()=>page('network',()=>field('nick',read('nick')||cast[skin])+field('endpoint',endpoint(),240)+btn('save',()=>{save('ws',$('nendpoint').value.trim());save('nick',$('nnick').value.trim());hub()}),hub)),main)}
 function joinScreen(code){page('join',()=>field('nick',read('nick')||cast[skin])+field('code',code,6)+btn('join',()=>{save('nick',$('nnick').value.trim());connect('join',{code:$('ncode').value.trim().toUpperCase()})}),hub)}
 function configScreen(){
- let c=room?.config||{max:6,diff:1,name:'23:47',rejoin:true}
- page('create',()=> (room?'':field('nick',read('nick')||cast[skin]))+field('roomName',c.name,22)+[['capacity',[2,3,4,5,6],c.max-2],['level',T('diff').split(','),c.diff]].map(([k,list,val])=>'<label>'+T(k)+'<select id="n'+k+'">'+list.map((s,i)=>'<option '+(val===i?'selected':'')+'>'+s+'</option>').join('')+'</select></label>').join('')+['public','ff','rejoin'].map(a=>'<label>'+T(a)+'<input type=checkbox id="n'+a+'" '+(c[a]?'checked':'')+'></label>').join('')+btn(room?'save':'create',()=>{
- let config={name:$('nroomName').value,max:+$('ncapacity').value,diff:$('nlevel').selectedIndex,ff:$('nff').checked,public:$('npublic').checked,rejoin:$('nrejoin').checked}
+ let c=room?.config||{max:6,diff:1,name:'23:47',rejoin:true,holiday:opt.holiday}
+ page('create',()=> (room?'':field('nick',read('nick')||cast[skin]))+field('roomName',c.name,22)+[['capacity',[2,3,4,5,6],c.max-2],['level',T('diff').split(','),c.diff]].map(([k,list,val])=>'<label>'+T(k)+'<select id="n'+k+'">'+list.map((s,i)=>'<option '+(val===i?'selected':'')+'>'+s+'</option>').join('')+'</select></label>').join('')+['holiday','public','ff','rejoin'].map(a=>'<label>'+T(a)+'<input type=checkbox id="n'+a+'" '+(c[a]?'checked':'')+'></label>').join('')+btn(room?'save':'create',()=>{
+ let config={name:$('nroomName').value,max:+$('ncapacity').value,diff:$('nlevel').selectedIndex,holiday:$('nholiday').checked,ff:$('nff').checked,public:$('npublic').checked,rejoin:$('nrejoin').checked}
  if(room){send('config',config);lobby()}else{save('nick',$('nnick').value);connect('create',config)}}),room?lobby:hub)}
 async function copyValue(invite){
  let u=new URL(location.href);u.search='';u.hash='';u.searchParams.set('room',room.code)
@@ -113,10 +113,12 @@ function syncWorld(a){
  if(!online){online=true;latest='';chatUntil=0;let old=opt.level;opt.level=a.state.diff;reset();opt.level=old;document.body.append($('netBar'));seq=0;observing=0;currentView=null;pending=0}
  if(panel==='connecting')resume()
  let last=mine,old=roster;roster=a.players;mine=roster.find(v=>v.id===selfId);if(!mine)return
- for(let v of roster){let q=old.find(w=>w.id===v.id);v.draw=q?.draw||pt(v.x,v.y,v.z)}
+ for(let v of roster){let q=old.find(w=>w.id===v.id);v.draw=(q&&q.transit===v.transit?q.draw:null)||pt(v.x,v.y,v.z)}
  if(mine.dead&&mic)stopMic();let live=roster.filter(v=>!v.dead)
  let v=mine.dead?live[observing%live.length]||mine:mine
- if(mine.dead)sampleView(v,a.state.t,currentView!==v.id);if(currentView!==v.id){currentView=v.id;Object.assign(p,pt(v.x,v.y,v.z));p.yaw=v.yaw;p.pitch=v.pitch}
+ if(v.transit!==p.transit){p.transit=v.transit;p.yaw=v.yaw;p.pitch=v.pitch;currentView=null}
+ p.service=v.service;p.titan=mine.titan;p.safeLab=mine.safeLab;p.remotePhone=mine.dead&&v.phone
+ if(mine.dead)sampleView(v,a.state.t,currentView!==v.id||dist(p,v)>6);if(currentView!==v.id){currentView=v.id;Object.assign(p,pt(v.x,v.y,v.z));p.yaw=v.yaw;p.pitch=v.pitch}
  if(mine.dead&&samples.length===1)p.height=v.down?.39:v.low?.91:1.62
  if(mine.hurt!==last?.hurt&&mine.hurt){g.injury=a.state.t;g.hitSeed=random()*6;g.shock=.61;p.fear=1;tone(136,.44,.34,null,'triangle',32)}
  p.repair=v.repair;p.aiding=v.aiding;p.until=v.until;p.reloadAt=v.reloadAt;p.fireAt=v.fireAt
@@ -127,6 +129,8 @@ function syncWorld(a){
  if(v.aiding||v.hand>g.t)g.hand=g.t+.27
  $('slit').className=v.hide?hideouts[v.hide-1].type:''
  let ring=g.ring
+ if(g.unit&&a.state.unit)for(let u of a.state.unit.team){let q=g.unit.team.find(i=>i.j===u.j);u.draw=q?.draw||pt(u.x,u.y,u.z)}
+ if(mine.titan&&!last?.titan)unlock('titanFail');if(mine.used&&!last?.used)msg('usedLife')
  Object.assign(g,a.state,{batt:v.batt,silent:v.silent,vol:v.vol,flash:v.flash,ring:mine.ring||0,logs:mine.logs.map(([t,a])=>[new Date((1427+t*373/1440)*60000).toISOString().slice(11,16),a]),texts:mine.texts,calls:mine.logs.length})
  if(panel==='phone'&&!!ring!==!!g.ring)phone()
  if(mine.friend)unlock('friend');if(mine.team)unlock('teamwork')
@@ -142,11 +146,11 @@ function syncWorld(a){
  if(id!==selfId)continue
  if(k==='voice'){speak(x);g.inHand=clock+3.5}
  if(k==='heard')alarm()
- if(k==='msg')msg(x)}
+ if(k==='msg'){if(panel==='pin')pinResult(x);else msg(x)}}
  if(mine.down&&!last?.down||mine.dead&&!last?.dead)resume()
  if(a.ended!==null){
  let n=a.ended,won=n>0&&!mine.dead&&!mine.down
- unlock('together');if(won){if(live.length>1)unlock('alone');if(live.length===roster.length)unlock('unbroken');if(g.diff===2)unlock('squad');if(n===2)unlock('perfect');if(live.length===6)unlock('six')}
+ unlock('together');if(won){seasonWin(true);if(live.length>1)unlock('alone');if(live.length===roster.length)unlock('unbroken');if(g.diff===2)unlock('squad');if(n===2)unlock('perfect');if(live.length===6)unlock('six')}
  let s=read('coStats')||{matches:0,wins:0,duration:0};s.matches++;if(won)s.wins++;s.duration+=floor(g.t);save('coStats',s)
  disconnect();release();$('hud').hidden=true;$('touch').innerHTML='';$('slit').className='';ending(won?n:0);ui.querySelectorAll('button').forEach(b=>{if(b.textContent!==T('menu'))b.remove()});let again=document.createElement('button');again.textContent=T('coop');again.onclick=hub;ui.querySelector('section').append(again)
  }}
@@ -154,7 +158,7 @@ function netAction(i){
  if(i===15)return team()
  if(mine?.dead){if(i===6)observing++;return}
  if(mine?.down){if(i===6)send('chat',{q:1});return}
- if(i===6&&ally()&&!g.ring)return send('help',{id:ally().id});if(i===9)return bag()
+ if(i===6&&target?.type==='panelCode'&&!g.ring)return keypad();if(i===6&&ally()&&!g.ring)return send('help',{id:ally().id});if(i===9)return bag()
  if(i===8||i===6&&g.ring)return phone()
  if(i===10)return send('slot',{i:p.bag[(p.slot+1)%p.bag.length]})
  if(i===11)return send('use',{i:p.bag[p.slot]})
@@ -176,11 +180,11 @@ function netFrame(dt){
  if(!p.hide&&!mine.dead&&!mine.aiding&&dist(p,v)<.55){
  let h=min(dt,.048)*speed,dx=(cos(y)*x+sin(y)*z)*h,dz=(sin(y)*x-cos(y)*z)*h
  if(!roster.some(w=>w!==mine&&!w.dead&&!w.hide&&hypot(p.x+dx-w.x,p.z+dz-w.z)<.48&&abs(p.y-w.y)<1))move(p,dx,dz)}
- if(mine.dead)spectate(dt);let blend=1-Math.exp(-dt*16)
+ if(mine.dead)spectate(dt);else p.air=mix(p.air||0,mine.air||0,1-Math.exp(-dt*28));let blend=1-Math.exp(-dt*16)
  for(let axis of ['x','y','z']){
  if(!mine.dead)p[axis]=mix(p[axis],v[axis],dist(p,v)>1?1:blend*(x||z?.42:1))
  e[axis]=mix(e[axis],remote[axis],blend)
- for(let w of roster)w.draw[axis]=mix(w.draw[axis],w[axis],blend)}
+ for(let q of g.unit?.team||[])if(q.draw)q.draw[axis]=mix(q.draw[axis],q[axis],blend);for(let w of roster)w.draw[axis]=mix(w.draw[axis],w[axis],blend)}
  for(let a of objs)if(a.type==='cab'||a.type==='curtains')a.slide=mix(a.slide||0,+a.on,blend)
  g.shock=max(0,g.shock-dt);p.fear=clamp(p.fear+dt*(e.state==='chase'?.54:-.075))
  if((p.down||p.fear>.4)&&clock>(g.netBeat||0)){g.netBeat=clock+.76;tone(62,.27,.18);tone(640,.52,.057,null,'noise')}
@@ -202,46 +206,6 @@ function studio(t){
  gl.uniform4fv(U('lights[0]'),[1,1,-1,2.4,-1,.2,-2.5,-1.7,0,2,-4,2,0,-1,-1,1])
  let f=innerWidth>620?1.98:1.2;gl.uniform2f(U('lens'),f*innerHeight/innerWidth,f);draw(moving)}
 function companions(t){for(let q of roster)if(q.id!==currentView&&!q.hide&&!q.dead&&dist(cam,q)<30)person({...q,...q.draw},t,dist(cam,q)>10||low)}
-function person(v,t,lod){
- let i=v.skin,C=coats[i],tan=[0xe9b996,0x8c553e,0xbf8460,0xe2ad88,0x8a4f39,0xd69a6e,0xd9ad85,0xb27c61][i],hair=[0x43211c,0x251c19,0x171319,0x855232,0x221c20,0x4f352b,0xcf9859,0x241b19][i],jeans=i%3===0?0x293e54:0x292935
- let r=pi-v.yaw,N=lod?6:12,walk=(v.gait||0)*sin(v.phase),c=v.down?.61:v.low||v.aiding?.36:0,H=.93-c+.009*sin(t*2)+.026*abs(walk),W=i%2?.227:.194
- let busy=v.phone||v.aiding||v.hand>g?.t,hit=v.hurt&&g.t-v.hurt<.4
- group(v.x,v.y,v.z,r)
- cone(0,H-.1,0,W*.85,W,.47,C,12,N,.69)
- cone(0,H+.37,0,W,.087,.135,C,12,N,.68)
- cone(0,H+.47,0,.074,.079,.14,tan,2,N)
- for(let j of [-1,1]){
- let a=j*walk,A=[j*.104,.104+max(0,cos(v.phase)*j)*(v.gait||0)*.109,a*.23-(v.down?.41:0)],K=[.111*j,.484-c*.36,.075+a*.134+c*.65]
- joint([.086*j,H,0],K,.11,.089,jeans,12,N);joint(K,A,.086,.062,jeans,12,N);box(A[0],A[1]-.027,A[2]+.06,.141,.123,.26,i%2?dark:0xa5a49c,13)
- let B=[j*W,H+.353,0],D=[j*(W+.048),H+.062,-a*.164],F=[j*(W+.036),H-.21,-a*.31+.079]
- if(busy&&(j===1||v.aiding)){F=[j*.154,H+(v.phone?.408:.093),.35];D[2]=.123}
- if(v.gestureEnd>g.t&&!busy){
- let u=v.gestureEnd-g.t,f=clamp(min(u,1.55-u)*5)
- if(j===1||v.gesture===5){
- let m=v.gesture,k=sin(u*10)
- let hand=[[.28+.17*k,.87,.14],[.14,.38,.51],[.19,.53,.34+.14*k],[.21,.54+.08*k,.33],[.15+.15*k,.48,.32],[j*.41,.72+.11*k,.17]][m]
- F=F.map((n,i)=>mix(n,hand[i]+(i===1?H:0),f));D=[j*(W+.09),H+.24+f*.12,.14]
- }}
- if(v.repair||v.aiding){F=[.16*j,H+.02+.09*sin(t*10+j),.42];D[2]=.17}
- joint(B,D,.092,.069,C,12,N);joint(D,F,.069,.042,i===3||i===6?tan:C,12,N);joint(F,[F[0],F[1]-.093,F[2]+.045],.047,.04,tan,2,N)
- if(j===1&&v.phone){box(F[0],F[1]+.04,F[2],.088,.175,.014,black);box(F[0],F[1]+.04,F[2]-.01,.08,.152,.008,0x70cadd,6)}
- if(!lod){box(.084*j,H+.063,.133,.087,.098,.017,jeans,12);box(.014*j,H+.208,.14,.006,.407,.009,0xc7b9a5)}
- }
- if(opt.blood&&v.hurt&&g.t-v.hurt<28)box(.091,H+.29,.14,.079,.102,.012,0x631c1c)
- if(i%3===0)cone(0,H+.424,-.062,.175,.154,.11,jeans,12,N)
- let Y=H+.548+(hit?-.054:0),z=.039+.05*(v.pitch||0)
- cone(0,Y,z,.067,.115,.109,tan,2,N);cone(0,Y+.109,z,.115,.101,.116,tan,2,N);cone(0,Y+.178,z-.018,.131,.086,.103,hair,12,N)
- if(!lod){for(let j of [-1,1]){
- box(.048*j,Y+.124,z+.105,.032,.012,.011,black)
- box(.047*j,Y+.15,z+.1,.051,.011,.014,hair)
- box(.111*j,Y+.115,z,.032,.054,.033,tan)
- if(i%2===0)cone(.097*j,Y-.042-i*.012,z-.038,.036,.046,.267+i*.012,hair,12,8)
- }box(0,Y+.092,z+.117,.026,.048,.036,tan);box(0,Y+.044,z+.092,.062,.009,.021,0x7c4034)
- if(i===1||i===7)cone(0,Y,z+.014,.084,.104,.052,hair,12,10)
- if(i===5||i===4){cone(0,Y+.213,z,.136,.091,.091,C,12);box(0,Y+.217,z+.135,.184,.016,.113,C)}}
- group(0,0,0)}
-
-
 dict(`talk|Voice chat|Голосовой чат|Sesli sohbet
 holdTalk|Hold G to talk|Говорить · держите G|Konuşmak için G
 openMic|Open microphone|Открытый микрофон|Açık mikrofon
@@ -320,8 +284,8 @@ function slerpView(a,b,t){
  return {yaw:Math.atan2(-2*(i*k+w*j),1-2*(i*i+j*j)),pitch:Math.asin(clamp(2*(w*i-j*k),-1,1))}
 }
 function sampleView(v,t,changed){
- if(changed){samples=[];playAt=t-.15;focusFade=clock}
- samples.push({x:v.x,y:v.y,z:v.z,yaw:v.yaw,pitch:v.pitch,low:v.low,down:v.down,t})
+ if(changed){p.air=v.air||0;samples=[];playAt=t-.15;focusFade=clock}
+ samples.push({air:v.air||0,x:v.x,y:v.y,z:v.z,yaw:v.yaw,pitch:v.pitch,low:v.low,down:v.down,t})
  if(samples.length>16)samples.shift()
 }
 function spectate(dt){
@@ -332,7 +296,7 @@ function spectate(dt){
  let [a,b=a]=samples,f=clamp((playAt-a.t)/max(.001,b.t-a.t)),rot=slerpView(a,b,f),u=1-Math.exp(-dt*30)
  for(let axis of ['x','y','z'])p[axis]=mix(p[axis],mix(a[axis],b[axis],f),u)
  p.pitch=mix(p.pitch,rot.pitch,u);p.yaw+=wrap(rot.yaw-p.yaw)*u
- p.low=a.low;p.down=a.down
+ p.air=mix(p.air||0,mix(a.air,b.air,f),u);p.low=a.low;p.down=a.down
 }
 function emotePanel(){page('gestures',()=>T('gest').split(',').map((s,i)=>btn(s,()=>{send('gesture',{i});resume()})).join(''),team)}
 function ally(){

@@ -1,7 +1,8 @@
 const fs=require('node:fs'),read=f=>fs.readFileSync(f,'utf8'),out=(f,s)=>fs.writeFileSync(f,s)
 let s=read('shared/base.html').replaceAll('\r','')
 function edit(a,b){if(!s.includes(a))throw Error(a);s=s.replaceAll(a,()=>b)}
-edit('/*NIGHT*/',read('shared/mechanics.js')+'\n'+read('client/night.js')+'\n'+read('client/mobile.js'))
+edit('function street(',read('shared/district.js')+'\nfunction street(')
+edit('/*NIGHT*/',read('shared/mechanics.js')+'\n'+read('client/night.js')+'\n'+read('client/mobile.js')+'\n'+read('client/scenes.js')+'\n'+read('client/holiday.js').replace('DISPATCH_AUDIO',()=>read('assets/dispatch.json')))
 edit('<canvas id="world"',read('client/touch.html')+'<canvas id="world"')
 if(fs.existsSync('extract.js'))require('./extract')(s,read,out)
 

@@ -29,6 +29,8 @@ function shortcut(){
 function doorChoices(){
  let a=target;show('doorMenu',()=>'<section>'+btn(a.lock?'unlock':'lock',()=>{resume();target=a;action(13)})+btn('ajar',()=>{resume();target=a;action(14)},a.lock)+btn('back',resume)+'</section>')}
 function pressTouch(i){
+ if(i===18)return leap()
+ if(i===19)return action(13)
  if(i===6&&target?.lock&&target.hits<4&&!p.hide&&!g.ring)return action(13)
  if(i===16)return online?send('reload'):recharge()
  if(i===11&&opt.assistAim&&p.bag[p.slot]===9&&!e.gone&&dist(p,e)<8&&!ray(cam,pt(e.x,e.y+1.3,e.z))){
@@ -44,7 +46,9 @@ function layoutEdit(){
 function mobile(edit=false){
  clearHands();editing=edit
  let m=$('touch');m.innerHTML='';if(!opt.touch&&!edit)return
- let W=innerWidth,H=innerHeight,S=min(opt.size*(opt.preset===0?.82:1),W*.15,H*.132),J=min(opt.joyScale,H*.36,W*.38),pad=max(12,S*.29)
+ m.style.display='block'
+ let bounds=m.getBoundingClientRect(),W=bounds.width,H=bounds.height,S=min(opt.size*(opt.preset===0?.82:1),W*.119,H*.145),J=min(opt.joyScale,H*.36,W*.345),pad=max(6,S*.23)
+ m.style.removeProperty('display')
  m.style.setProperty('--s',S+'px');m.className=opt.left?'left':'';m.style.opacity=edit?1:opt.opacity/100
  m.innerHTML='<div id="stick"><div id="knob"></div></div>'
  let s=$('stick'),n=$('knob');s.style.width=s.style.height=J+'px'
@@ -55,7 +59,7 @@ function mobile(edit=false){
  at(x,y)
  if(edit){
  el.onpointerdown=a=>{el.setPointerCapture(a.pointerId)}
- el.onpointermove=a=>{if(el.hasPointerCapture(a.pointerId)){let X=opt.left?W-a.clientX:a.clientX;at(X,a.clientY);draft[el.id]=[X/W,a.clientY/H]}}
+ el.onpointermove=a=>{if(el.hasPointerCapture(a.pointerId)){let X=opt.left?bounds.right-a.clientX:a.clientX-bounds.left,Y=a.clientY-bounds.top;at(X,Y);draft[el.id]=[clamp(X/W),clamp(Y/H)]}}
  }}
  const home=()=>place(s,J*.72+pad,H-J*.7-pad,J)
  home()
@@ -64,7 +68,7 @@ function mobile(edit=false){
  function startStick(a,el){
  if(stickOwner!==null)return
  stickOwner=a.pointerId;el.setPointerCapture(a.pointerId)
- if(el===cv){s.style.left=clamp((opt.left?W-a.clientX:a.clientX)-J/2,0,W-J)+'px';s.style.top=clamp(a.clientY-J/2,0,H-J)+'px'}
+ if(el===cv){s.style.left=clamp((opt.left?bounds.right-a.clientX:a.clientX-bounds.left)-J/2,0,W-J)+'px';s.style.top=clamp(a.clientY-bounds.top-J/2,0,H-J)+'px'}
  steer(a)}
  function steer(a){
  if(a.pointerId!==stickOwner)return
@@ -77,12 +81,12 @@ function mobile(edit=false){
  s.onpointermove=steer;s.onpointerup=s.onpointercancel=s.onlostpointercapture=stop
  cv.stickStart=startStick;cv.steer=steer;cv.stopStick=stop
  }
- const glyph={15:'Ⅱ',8:'☎',9:'▦',6:'◎',5:'↓',11:'◇',16:'↻',17:'⊙',12:'◌',4:'»'}
- for(let [i,x,y] of [[15,.5,-1],[9,1.66,-1],[8,2.82,-1],[6,.7,2],[5,.5,.63],[11,1.88,.84],[16,3.1,.65],[17,2,2.06],[12,2,2.06],[4,3.12,2.03]]){
+ const glyph={18:'↑',19:'⚿',15:'Ⅱ',8:'☎',9:'▦',6:'◎',5:'↓',11:'◇',16:'↻',17:'⊙',12:'◌',4:'»'}
+ for(let [i,x,y] of [[15,.52,-1],[9,1.68,-1],[8,2.84,-1],[6,.72,2.08],[5,1.85,.64],[11,2.02,1.99],[16,3.12,.64],[17,3.27,1.99],[12,2,2],[4,3.27,3.32],[18,.58,.64],[19,1.25,3.43]]){
  if(edit&&i===12)continue
  let b=document.createElement('button');b.id='mb'+i;b.textContent=glyph[i];let size=i===6?S*1.21:y<0?S*.87:S
  b.style.width=b.style.height=size+'px'
- b.setAttribute('aria-label',i===16?T('recharge'):i===17?T('focus'):i===15?T('pause'):word('actions',i))
+ b.setAttribute('aria-label',i===18?T("jump"):i===19?T("lock"):i===16?T('recharge'):i===17?T('focus'):i===15?T('pause'):word('actions',i))
  m.append(b);place(b,W-pad-x*S,y<0?pad+S*.5:H-pad-y*S,size)
  if(edit)continue
  b.onpointerdown=a=>{
@@ -105,7 +109,10 @@ function mobile(edit=false){
 function touchHUD(){
  if(!$('mb6')||panel)return
  let i=p.bag[p.slot],o=target,watch=online&&mine?.dead,fallen=online&&mine?.down,buddy=online&&ally()
- let visible={4:!opt.autoRun&&!p.hide,5:!p.hide,6:watch||fallen||p.hide||g.ring||o||buddy,8:true,9:true,11:i!=null&&!p.hide,12:p.hide,16:i===9&&p.cell<3&&p.counts?.[10]&&!p.hide,17:i===9&&!p.hide}
+ let door=o?.type==='door'&&o.hits<4&&!p.hide&&!g.ring
+ $('mb19').textContent=door&&o.lock?'◇':'⚿'
+ $('mb19').setAttribute('aria-label',T(o?.lock?'unlock':'lock'))
+ let visible={18:!p.hide,19:door&&!o.to,4:!opt.autoRun&&!p.hide,5:!p.hide,6:watch||fallen||p.hide||g.ring||o||buddy,8:true,9:true,11:i!=null&&!p.hide,12:p.hide,16:i===9&&p.cell<3&&p.counts?.[10]&&!p.hide,17:i===9&&!p.hide}
  for(let k in visible)$('mb'+k).classList.toggle('dim',!visible[k]||((watch||fallen)&&k!=='6'))
  $('mb6').textContent=watch?'▷':fallen||buddy?'✚':g.ring?'☎':p.hide?'↗':o?.type==='door'?o.hits>=4?'⌁':o.lock?'⚿':o.to?'×':'↗':({loot:'＋',ward:'↓',bed:'↓',light:'☼',switch:'☼',power:'ϟ'})[o?.type]||'◎'
  $('mb11').textContent=icons[i]||'◇'
@@ -122,3 +129,22 @@ for(let ev of ['pointerdown','pointermove','pointerup','pointercancel','lostpoin
 window.addEventListener('blur',clearHands)
 document.addEventListener('visibilitychange',clearHands)
 function fullscreen(){if(document.fullscreenElement)document.exitFullscreen();else document.documentElement.requestFullscreen().catch(()=>{})}
+dict(`jump|Jump|Прыжок|Zıpla
+resetTouch|Reset controls|Сбросить управление|Kontrolleri sıfırla
+holiday|Christmas Nightmare|Рождественский кошмар|Noel Kâbusu
+warningLevel|Danger warning|Близость угрозы|Tehlike uyarısı
+warningOptions|Off,Low,Standard,High|Выкл.,Слабо,Обычно,Сильно|Kapalı,Düşük,Normal,Yüksek`)
+function leap(){if(online)send('jump');else startLeap(p)}
+function resetTouch(){for(let k of ['positions','size','left','preset','autoRun','rumble','joyScale','joyGain','deadzone','floating','touchY','touchSens','opacity','assistAim'])opt[k]=defaults[k];save('opt',opt);settings()}
+const vw=()=>Math.floor(window.visualViewport?.width||innerWidth),vh=()=>Math.floor(window.visualViewport?.height||innerHeight)
+function viewportFit(){
+ let s=document.documentElement.style,v=window.visualViewport
+ for(let [k,a] of Object.entries({vw:vw(),vh:vh(),ox:v?.offsetLeft||0,oy:v?.offsetTop||0}))s.setProperty('--'+k,a+'px')
+}
+let pendingFit
+function refit(){cancelAnimationFrame(pendingFit);pendingFit=requestAnimationFrame(()=>window.onresize?.())}
+window.visualViewport?.addEventListener('resize',refit)
+window.visualViewport?.addEventListener('scroll',refit)
+window.addEventListener('orientationchange',()=>{refit();setTimeout(refit,330)})
+window.addEventListener('pageshow',refit)
+
