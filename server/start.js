@@ -24,7 +24,7 @@ function message(c,a){
  if(!r){
  if(k!=='reconnect'&&now-(c.lastTry||0)<300)return err('invalid')
  c.lastTry=now
- if(a.vsn!==2)return err('version')
+ if(a.vsn!==21)return err('version')
  if(k==='list')return c.send({k:'list',rooms:[...rooms.values()].filter(x=>x.config.public&&!x.game).map(x=>[x.code,x.config.name,x.members.length,x.config.max,x.config.diff])})
  if(k==='create'){
  if(rooms.size>=Number(process.env.MAX_ROOMS||24))return err('full')
@@ -62,6 +62,7 @@ function message(c,a){
  r.game=match(r.members,r.config);r.last=performance.now();r.acc=0;r.started=now;lobby(r)}
 }
 const app=http.createServer((req,res)=>{
+ const types={'/sw.js':'application/javascript','/icon.png':'image/png','/manifest.webmanifest':'application/manifest+json'};if(Object.hasOwn(types,req.url)){res.setHeader('Content-Type',types[req.url]);return fs.createReadStream(__dirname+'/../client'+req.url).pipe(res)}
  if(req.url==='/health'){res.end('OK');return}
  if(req.url.split('?')[0]==='/'){res.setHeader('Content-Type','text/html; charset=utf-8');return fs.createReadStream(__dirname+'/../client/index.html').pipe(res)}
  res.writeHead(404).end()})
@@ -115,7 +116,7 @@ setInterval(()=>{
  let key=JSON.stringify([a.objects,a.loot]);if(key!==r.key){r.key=key;r.rev=(r.rev||0)+1}
  for(let m of r.members)if(m.ws){
  let changes=m.ws.rev===r.rev?{objects:undefined,loot:undefined}:{}
- let players=a.players.map(v=>v.id===m.id?v:{...v,logs:undefined,texts:undefined,counts:undefined,bag:undefined})
+ let players=a.players.map(v=>v.id===m.id?v:{...v,logs:undefined,texts:undefined,counts:undefined,bag:undefined,equipped:v.bag[v.slot]})
  m.ws.send({...a,...changes,players,events:a.events.filter(b=>!['voice','msg','heard'].includes(b[0])||b[1]===m.id)})
  m.ws.rev=r.rev}
  if(a.ended!==null)r.done=now}

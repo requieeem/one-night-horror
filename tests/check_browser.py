@@ -1,0 +1,71 @@
+from playwright.sync_api import sync_playwright
+from pathlib import Path
+import os
+pw=sync_playwright().start()
+b=pw.chromium.launch(executable_path=os.getenv("CHROMIUM","/usr/bin/chromium"),args=['--no-sandbox','--enable-unsafe-swiftshader','--use-angle=swiftshader'])
+errors=[]
+def page(url):
+ q=b.new_page(has_touch=True,viewport={'width':840,'height':420})
+ q.on('pageerror',lambda e:errors.append(str(e)))
+ q.on('dialog',lambda d:d.accept())
+ q.goto(url)
+ q.wait_for_selector('nav, #ncode',timeout=12000)
+ return q
+path=Path('single.html').resolve().as_uri()
+for case in ([] if os.getenv('FAST') else ['controls','solo','legacy']):
+ q=page(path)
+ try:
+  q.evaluate("()=>{"+Path('tests/'+case+'.js').read_text()+"\n}")
+  print('PASS',case)
+ except Exception as e:print(e);errors.append(case)
+ q.close()
+q=page(path)
+q.evaluate('()=>{opt.touch=true;opt.autoRun=true;opt.floating=true;reset();mobile()}')
+q.wait_for_timeout(350)
+cdp=q.context.new_cdp_session(q)
+def touch(kind,*pts):
+ cdp.send('Input.dispatchTouchEvent',{'type':'touch'+kind,'touchPoints':[dict(x=x,y=y,id=(2 if kind=='End' else i+1)) for i,(x,y) in enumerate(pts)]})
+ q.wait_for_timeout(65)
+touch('Start',(115,300))
+touch('Move',(115,207))
+touch('Start',(115,207),(487,185))
+yaw=q.evaluate('p.yaw')
+touch('Move',(115,207),(537,185))
+print(q.evaluate('[joy,stickOwner,lookOwner,p.yaw,panel]'),yaw,errors)
+assert q.evaluate('joy[1]<-.8&&stickOwner!==null&&lookOwner!==null&&!!keys[opt.bind[4]]') and yaw!=q.evaluate('p.yaw')
+touch('End',(537,185))
+print(q.evaluate('[joy,stickOwner,lookOwner]'))
+assert q.evaluate('joy[1]<-.8&&lookOwner===null')
+touch('End')
+assert q.evaluate('joy[1]===0&&stickOwner===null')
+q.evaluate('()=>{layoutEdit(); if(!document.getElementById("stick"))throw Error("layout");resume();}')
+q.locator('#mb8').tap()
+q.wait_for_function("panel==='phone'")
+assert q.evaluate('joy[1]===0&&!lookOwner&&!stickOwner')
+q.evaluate('resume()')
+q.evaluate('()=>{window.dispatchEvent(new Event("blur")); if(holds.size||lookOwner||stickOwner)throw Error("blur")}')
+q.close()
+print('PASS multitouch')
+url=os.getenv("GAME_URL","http://127.0.0.1:3000/")
+a=page(url)
+a.evaluate("()=>{opt.touch=true;connect('create',{max:2,diff:1})}")
+a.wait_for_function("room?.code")
+code=a.evaluate("room.code")
+c=page(url+'?room='+code)
+assert c.locator('#ncode').input_value()==code
+c.evaluate("()=>{opt.touch=true;document.querySelector('section button').click()}")
+for tab in [a,c]:
+ tab.wait_for_function("room?.list.length===2")
+ tab.evaluate("send('ready')")
+a.wait_for_function("room.list.every(x=>x.ready)")
+a.evaluate("send('start')")
+for tab in [a,c]:
+ tab.wait_for_function("online&&mine&&g.blackout")
+ print(tab.evaluate("[roster.length,gl.getError(),g.t,panel]"))
+ assert tab.evaluate("roster.length===2&&!gl.getError()")
+assert a.evaluate("Math.abs(slerpView({yaw:3.13,pitch:0},{yaw:-3.13,pitch:0},.5).yaw)>3")
+a.evaluate('()=>{let l={x:1,y:3,z:1,yaw:3.13,pitch:0};sampleView(l,1,true);sampleView({...l,x:2,yaw:-3.13},1.1,false);p.x=1;p.yaw=l.yaw;for(let i=0;i<12;i++)spectate(1/60);if(!(p.x>1&&p.x<2&&Math.abs(p.yaw)>3))throw Error("camera")}')
+print('PASS browser co-op',errors)
+assert not errors,errors
+b.close()
+pw.stop()

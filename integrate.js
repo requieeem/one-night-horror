@@ -1,4 +1,5 @@
 module.exports=(edit,read)=>{
+edit('<title>', '<link rel="manifest" href="/manifest.webmanifest"><link rel="apple-touch-icon" href="/icon.png"><title>')
 edit("btn('new',difficulty)","btn('solo',difficulty)+btn('coop',hub)+btn('skin',()=>wardrobe(main))")
 edit("+btn('extras',extras)+btn('credits',()=>page('credits',()=>'<p>'+T('author')+'</p>'))","+btn('credits',()=>page('credits',()=>'<p>'+T('author')+'</p>'+btn('extras',extras)))")
 edit("function writeSave(){","function writeSave(){if(online)return false;")
@@ -13,7 +14,7 @@ edit("resume();if(inside(p))","resume();if(online)return send('sos');if(inside(p
 edit("btn('lockPhone'","(online?btn('chat',chat):'')+btn('lockPhone'")
 edit("p.slot=j;bag()","p.slot=j;if(online)send('slot',{i:a});bag()")
 edit("resume();use()})+btn('discard'","resume();if(online)send('use',{i});else use()})+(online?btn('shareItem',team):btn('discard'")
-edit("||i===9)+'</div>'","||i===9))+'</div>'")
+edit("||i===9&&online)+'</div>'","||i===9&&online))+'</div>'")
 edit("function main(){","function main(){if(socket)disconnect();")
 edit("onkeydown=a=>{","onkeydown=a=>{if(a.target.tagName==='INPUT'&&a.code!=='Escape')return;if(online&&!panel&&a.code==='KeyT')return chat();if(a.code==='Escape'&&room&&mode==='menu'){if(panel!=='room')lobby();else leaveRoom();return}")
 edit("p.slot=+a.key-1;msg","p.slot=+a.key-1;if(online)send('slot',{i:p.bag[p.slot]});msg")

@@ -1,10 +1,10 @@
 let tests=0,ok=(v,n)=>{if(!v)throw Error(n);tests++}
-opt.touch=true;opt.lang=1;reset()
+opt.touch=true;opt.autoRun=false;opt.lang=1;reset()
 let startPos=p.z,startView=p.yaw
 let finger=(id,x,y)=>({pointerId:id,pointerType:'touch',clientX:x,clientY:y}),stick=$('stick'),r=stick.getBoundingClientRect()
 let old=cv.setPointerCapture
 for(let el of [stick,cv,$('mb4')]){el.setPointerCapture=id=>el.held=id;el.hasPointerCapture=id=>el.held===id}
-stick.onpointerdown(finger(11,r.left+r.width*.5,r.top+4));cv.onpointerdown(finger(12,340,240));$('mb4').onpointerdown(finger(13,0,0))
+stick.onpointerdown(finger(11,r.left+r.width*.5,r.top+r.height*.5));stick.onpointermove(finger(11,r.left+r.width*.5,r.top+4));cv.onpointerdown(finger(12,340,240));$('mb4').onpointerdown(finger(13,0,0))
 cv.onpointermove(finger(12,394,244));for(let j=0;j<8;j++)update(step)
 ok(p.st<100&&startView!==p.yaw&&p.z>startPos,'touch input')
 stick.onpointercancel(finger(11,0,0));cv.onpointercancel(finger(12,0,0));$('mb4').onpointercancel(finger(13,0,0));ok(!joy[1]&&!pointers[12]&&!keys.ShiftLeft,'cancel')

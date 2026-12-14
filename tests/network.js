@@ -7,7 +7,7 @@ async function open(){
  await new Promise((yes,no)=>{w.onopen=yes;w.onerror=()=>no(Error('socket'))})
  let history=[]
  w.onmessage=a=>{let q=JSON.parse(a.data);if(q.k==='snap')q.objects??=w.snap?.objects;history.push(q);w[q.k]=q}
- w.post=(k,o)=>w.send(JSON.stringify({...o,k,vsn:2}))
+ w.post=(k,o)=>w.send(JSON.stringify({...o,k,vsn:21}))
  w.until=async f=>{for(let i=0;i<300;i++){if(f(w))return;await wait(20)}throw Error('timeout '+history.slice(-3).map(q=>q.k))}
  return w}
 async function test(){
@@ -27,8 +27,8 @@ async function test(){
  await wait(220);assert(b.snap.players[0].z>4)
  const [x,y]=m.players;let place=(p,x,z,yaw=0)=>{Object.assign(p,{x,y:3,z,yaw,pitch:0,in:[0,0,yaw,0,0,0,2],next:0})}
  place(x,-3.65,3,Math.PI/2);x.in[3]=-.31;m.players[3].z=1.8
- c.post('interact',{i:0});await c.until(q=>q.snap.objects.some(v=>Array.isArray(v)&&v.length===5&&v[0]>.9));await wait(120)
- assert(c.snap.objects.some(v=>Array.isArray(v)&&v.length===5&&v[0]>.9));assert(b.snap.objects.some(v=>Array.isArray(v)&&v.length===5&&v[0]>.9))
+ c.post('interact',{i:0});await c.until(q=>q.snap.objects.some(v=>Array.isArray(v)&&v.length===6&&v[0]>.9));await wait(120)
+ assert(c.snap.objects.some(v=>Array.isArray(v)&&v.length===6&&v[0]>.9));assert(b.snap.objects.some(v=>Array.isArray(v)&&v.length===6&&v[0]>.9))
  place(x,-4.7,3.2);place(y,-4.7,4.2)
  let o=m.loot.find(o=>o.i===1);Object.assign(o,{x:-4.7,y:4.62,z:3.7});x.in[2]=Math.PI
  c.post('interact');b.post('interact');await wait(160)

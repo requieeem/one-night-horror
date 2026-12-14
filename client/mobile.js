@@ -1,0 +1,124 @@
+dict(`touchY|Vertical look|Обзор по вертикали|Dikey bakış
+joyScale|Stick size|Размер джойстика|Çubuk boyutu
+joyGain|Stick sensitivity|Чувствительность джойстика|Çubuk hassasiyeti
+deadzone|Dead zone|Мёртвая зона|Ölü bölge
+floating|Floating stick|Плавающий джойстик|Hareketli çubuk
+autoRun|Automatic sprint|Автобег|Otomatik koşu
+rumble|Vibration|Вибрация|Titreşim
+preset|Touch layout|Схема управления|Dokunmatik düzen
+layouts|Minimal,Balanced,Custom|Минимум,Баланс,Своя|Sade,Dengeli,Özel
+layout|Move controls|Переместить кнопки|Düğmeleri taşı
+arrange|Drag the controls|Перетащите кнопки|Düğmeleri sürükle
+viewShake|Spectator camera motion|Тряска при наблюдении|İzleyici kamera hareketi
+wide|Full screen|Полный экран|Tam ekran
+assistAim|Gentle focus assist|Мягкая доводка|Hafif odak yardımı
+quickbag|Quick access|Быстрый выбор|Hızlı seçim
+touchGuide|Hold inventory for shortcuts. Hold a door action for lock and ajar. Hold phone for light.|Удерживайте инвентарь для быстрого выбора, действие у двери для замка и щели, телефон для фонаря.|Kısayollar için çantayı, kilit için kapı eylemini, ışık için telefonu basılı tut.
+recharge|Recharge|Зарядить|Doldur
+focus|Focus|Фокус|Odak`)
+let aiming=false,stickOwner=null,lookOwner=null,holds=new Map(),draft={},editing=false
+const vibration=(n=22)=>{if(opt.touch&&opt.rumble)navigator.vibrate?.(Math.round(n*opt.rumble/100))}
+function clearHands(){
+ for(let h of holds.values())clearTimeout(h.timer)
+ holds.clear();stickOwner=lookOwner=null;aiming=false;keys={};joy=[0,0];pointers={}
+ if(p)p.vx=p.vz=0
+ if($('knob'))$('knob').style.transform=''
+}
+function shortcut(){
+ show('shortcuts',()=>'<section><small>'+T('quickbag')+'</small><div class="baggrid">'+btn('☼ '+word('actions',7),()=>{resume();action(7)})+btn('phone',phone)+p.bag.map((i,j)=>btn(icons[i]+' '+item(i),()=>{p.slot=j;if(online)send('slot',{i});resume()})).join('')+'</div>'+btn('bag',bag)+btn('back',resume)+'</section>')}
+function doorChoices(){
+ let a=target;show('doorMenu',()=>'<section>'+btn(a.lock?'unlock':'lock',()=>{resume();target=a;action(13)})+btn('ajar',()=>{resume();target=a;action(14)},a.lock)+btn('back',resume)+'</section>')}
+function pressTouch(i){
+ if(i===6&&target?.lock&&target.hits<4&&!p.hide&&!g.ring)return action(13)
+ if(i===16)return online?send('reload'):recharge()
+ if(i===11&&opt.assistAim&&p.bag[p.slot]===9&&!e.gone&&dist(p,e)<8&&!ray(cam,pt(e.x,e.y+1.3,e.z))){
+ let delta=wrap(Math.atan2(e.x-p.x,p.z-e.z)-p.yaw)
+ if(abs(delta)<.16)p.yaw+=delta*.27
+ }
+ action(i)
+}
+function layoutEdit(){
+ draft=structuredClone(opt.positions||{})
+ show('arrange',()=>'<div class="editLine">'+T('arrange')+btn('save',()=>{opt.positions=draft;opt.preset=2;save('opt',opt);settings()})+btn('restore',()=>{draft={};mobile(true)})+btn('back',settings)+'</div>','editor')
+ mobile(true)}
+function mobile(edit=false){
+ clearHands();editing=edit
+ let m=$('touch');m.innerHTML='';if(!opt.touch&&!edit)return
+ let W=innerWidth,H=innerHeight,S=min(opt.size*(opt.preset===0?.82:1),W*.15,H*.132),J=min(opt.joyScale,H*.36,W*.38),pad=max(12,S*.29)
+ m.style.setProperty('--s',S+'px');m.className=opt.left?'left':'';m.style.opacity=edit?1:opt.opacity/100
+ m.innerHTML='<div id="stick"><div id="knob"></div></div>'
+ let s=$('stick'),n=$('knob');s.style.width=s.style.height=J+'px'
+ function place(el,x,y,size){
+ let pos=(edit?draft:opt.preset===2?opt.positions:null)?.[el.id]
+ if(pos){x=pos[0]*W;y=pos[1]*H}
+ function at(X,Y){el.style.left=clamp(X-size/2,5,W-size-5)+'px';el.style.top=clamp(Y-size/2,6,H-size-6)+'px'}
+ at(x,y)
+ if(edit){
+ el.onpointerdown=a=>{el.setPointerCapture(a.pointerId)}
+ el.onpointermove=a=>{if(el.hasPointerCapture(a.pointerId)){let X=opt.left?W-a.clientX:a.clientX;at(X,a.clientY);draft[el.id]=[X/W,a.clientY/H]}}
+ }}
+ const home=()=>place(s,J*.72+pad,H-J*.7-pad,J)
+ home()
+ if(!edit){
+ s.onpointerdown=a=>startStick(a,s)
+ function startStick(a,el){
+ if(stickOwner!==null)return
+ stickOwner=a.pointerId;el.setPointerCapture(a.pointerId)
+ if(el===cv){s.style.left=clamp((opt.left?W-a.clientX:a.clientX)-J/2,0,W-J)+'px';s.style.top=clamp(a.clientY-J/2,0,H-J)+'px'}
+ steer(a)}
+ function steer(a){
+ if(a.pointerId!==stickOwner)return
+ let b=s.getBoundingClientRect(),x=(a.clientX-b.left)*2/b.width-1,y=(a.clientY-b.top)*2/b.height-1,l=hypot(x,y),d=opt.deadzone/100,v=clamp((l-d)/(1-d)*opt.joyGain/100)
+ joy=l?[x*v/l,y*v/l]:[0,0]
+ n.style.transform='translate('+joy[0]*76*(opt.left?-1:1)+'%,'+joy[1]*76+'%)'
+ if(opt.autoRun)keys[opt.bind[4]]=v>.91
+ }
+ function stop(a){if(a.pointerId!==stickOwner)return;stickOwner=null;joy=[0,0];if(opt.autoRun)delete keys[opt.bind[4]];n.style.transform='';home()}
+ s.onpointermove=steer;s.onpointerup=s.onpointercancel=s.onlostpointercapture=stop
+ cv.stickStart=startStick;cv.steer=steer;cv.stopStick=stop
+ }
+ const glyph={15:'Ⅱ',8:'☎',9:'▦',6:'◎',5:'↓',11:'◇',16:'↻',17:'⊙',12:'◌',4:'»'}
+ for(let [i,x,y] of [[15,.5,-1],[9,1.66,-1],[8,2.82,-1],[6,.7,2],[5,.5,.63],[11,1.88,.84],[16,3.1,.65],[17,2,2.06],[12,2,2.06],[4,3.12,2.03]]){
+ if(edit&&i===12)continue
+ let b=document.createElement('button');b.id='mb'+i;b.textContent=glyph[i];let size=i===6?S*1.21:y<0?S*.87:S
+ b.style.width=b.style.height=size+'px'
+ b.setAttribute('aria-label',i===16?T('recharge'):i===17?T('focus'):i===15?T('pause'):word('actions',i))
+ m.append(b);place(b,W-pad-x*S,y<0?pad+S*.5:H-pad-y*S,size)
+ if(edit)continue
+ b.onpointerdown=a=>{
+ if(holds.has(i))return
+ b.setPointerCapture(a.pointerId);let h={id:a.pointerId};holds.set(i,h);vibration()
+ if(i===17)aiming=true
+ else if(i===4||i===12)keys[opt.bind[i]]=true
+ else if(i===9||i===8||i===6&&target?.type==='door'&&target.hits<4&&!g.ring){
+ h.short=true;h.timer=setTimeout(()=>{h.short=false;if(!panel&&holds.get(i)===h){vibration(38);if(i===9)shortcut();else if(i===8)action(7);else if(target?.type==='door')doorChoices()}},420)
+ }else pressTouch(i)
+ }
+ b.onpointerup=b.onlostpointercapture=b.onpointercancel=a=>{
+ let h=holds.get(i);if(!h||h.id!==a.pointerId)return;holds.delete(i);clearTimeout(h.timer)
+ if(i===17)aiming=false
+ if(i===4||i===12)delete keys[opt.bind[i]]
+ if(h.short&&a.type==='pointerup'&&!panel)pressTouch(i)}
+ }
+ if(!edit)touchHUD()
+}
+function touchHUD(){
+ if(!$('mb6')||panel)return
+ let i=p.bag[p.slot],o=target,watch=online&&mine?.dead,fallen=online&&mine?.down,buddy=online&&ally()
+ let visible={4:!opt.autoRun&&!p.hide,5:!p.hide,6:watch||fallen||p.hide||g.ring||o||buddy,8:true,9:true,11:i!=null&&!p.hide,12:p.hide,16:i===9&&p.cell<3&&p.counts?.[10]&&!p.hide,17:i===9&&!p.hide}
+ for(let k in visible)$('mb'+k).classList.toggle('dim',!visible[k]||((watch||fallen)&&k!=='6'))
+ $('mb6').textContent=watch?'▷':fallen||buddy?'✚':g.ring?'☎':p.hide?'↗':o?.type==='door'?o.hits>=4?'⌁':o.lock?'⚿':o.to?'×':'↗':({loot:'＋',ward:'↓',bed:'↓',light:'☼',switch:'☼',power:'ϟ'})[o?.type]||'◎'
+ $('mb11').textContent=icons[i]||'◇'
+ if(buddy)$('tip').textContent=T('assist')
+}
+for(let ev of ['pointerdown','pointermove','pointerup','pointercancel','lostpointercapture'])cv.addEventListener(ev,a=>{
+ if(!opt.touch||a.pointerType==='mouse'||panel)return
+ if(ev==='pointerdown'){
+ if(opt.floating&&cv.stickStart&&(opt.left?innerWidth-a.clientX:a.clientX)<innerWidth*.46){a.stopImmediatePropagation();cv.stickStart(a,cv);return}
+ if(lookOwner!==null){a.stopImmediatePropagation();return}lookOwner=a.pointerId
+ }else if(a.pointerId===stickOwner){a.stopImmediatePropagation();if(ev==='pointermove')cv.steer(a);else cv.stopStick(a)}
+ else if(a.pointerId===lookOwner&&ev!=='pointermove')lookOwner=null
+},true)
+window.addEventListener('blur',clearHands)
+document.addEventListener('visibilitychange',clearHands)
+function fullscreen(){if(document.fullscreenElement)document.exitFullscreen();else document.documentElement.requestFullscreen().catch(()=>{})}

@@ -60,7 +60,7 @@ const esc=x=>String(x??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replac
 const field=(k,v,max=18)=>'<label>'+T(k)+'<input type=text maxlength="'+max+'" id="n'+k+'" value="'+esc(v)+'"></label>'
 const row=x=>'<div class=row>'+x+'</div>'
 function invited(){let code=new URLSearchParams(location.search).get('room');if(code)joinScreen(code)}
-function send(k,o={}){if(socket?.readyState===1&&socket.bufferedAmount<32768)socket.send(JSON.stringify({...o,k,vsn:2}))}
+function send(k,o={}){if(socket?.readyState===1&&socket.bufferedAmount<32768)socket.send(JSON.stringify({...o,k,vsn:21}))}
 function disconnect(){stopMic();if(socket){send('leave');socket.onclose=null;socket.close()}socket=null;online=false;room=null;token=null;mine=null;remote=null;roster=[];historyNet=[];retry=0;$('netBar').innerHTML=''}
 function leaveRoom(){disconnect();main()}
 function failure(k){disconnect();mode='menu';page('coop',()=>'<p>'+T(k)+'</p>',hub)}
@@ -116,11 +116,14 @@ function syncWorld(a){
  for(let v of roster){let q=old.find(w=>w.id===v.id);v.draw=q?.draw||pt(v.x,v.y,v.z)}
  if(mine.dead&&mic)stopMic();let live=roster.filter(v=>!v.dead)
  let v=mine.dead?live[observing%live.length]||mine:mine
- if(currentView!==v.id){currentView=v.id;Object.assign(p,pt(v.x,v.y,v.z));p.yaw=v.yaw;p.pitch=v.pitch}
- if(mine.dead){p.yaw=v.yaw;p.pitch=v.pitch}
+ if(mine.dead)sampleView(v,a.state.t,currentView!==v.id);if(currentView!==v.id){currentView=v.id;Object.assign(p,pt(v.x,v.y,v.z));p.yaw=v.yaw;p.pitch=v.pitch}
+ if(mine.dead&&samples.length===1)p.height=v.down?.39:v.low?.91:1.62
  if(mine.hurt!==last?.hurt&&mine.hurt){g.injury=a.state.t;g.hitSeed=random()*6;g.shock=.61;p.fear=1;tone(136,.44,.34,null,'triangle',32)}
+ p.repair=v.repair;p.aiding=v.aiding;p.until=v.until;p.reloadAt=v.reloadAt;p.fireAt=v.fireAt
+ if(a.state.blackout&&!g.blackout){msg('outage',3);g.shock=.14}
  if(v.hide&&!p.hide){p.yaw=v.yaw;p.pitch=0}
  for(let k of ['hp','st','breath','low','hide','bag','counts','slot','cell','gait','sprint','down','phase','bob'])p[k]=v[k]??mine[k]
+ if(mine.dead){p.bag=v.equipped==null?[]:[v.equipped];p.slot=0;p.counts={}}
  if(v.aiding||v.hand>g.t)g.hand=g.t+.27
  $('slit').className=v.hide?hideouts[v.hide-1].type:''
  let ring=g.ring
@@ -128,9 +131,9 @@ function syncWorld(a){
  if(panel==='phone'&&!!ring!==!!g.ring)phone()
  if(mine.friend)unlock('friend');if(mine.team)unlock('teamwork')
  if(!mine.dead&&live.length===1)unlock('lastMan')
- remote=a.npc;let pos=pt(e.x,e.y,e.z);Object.assign(e,a.npc,pos)
+ let jumped=e.gone&&!a.npc.gone;remote=a.npc;let pos=jumped?pt(remote.x,remote.y,remote.z):pt(e.x,e.y,e.z);Object.assign(e,a.npc,pos)
  if(a.loot)loot=a.loot
- a.objects?.forEach((b,i)=>{let o=objs[i];if(o.type==='door')[o.a,o.to,o.lock,o.hits,o.swing]=b
+ a.objects?.forEach((b,i)=>{let o=objs[i];if(o.type==='door')[o.a,o.to,o.lock,o.hits,o.swing,o.repairs]=b
  else if(o.type==='chair'){o.x=o.body.x=b[0];o.z=o.body.z=b[1]}
  else{o.on=!!b;if(o.pane)o.pane.glass=!o.on}})
  for(let [k,id,x,y,z,u,bz] of a.events){
@@ -151,7 +154,7 @@ function netAction(i){
  if(i===15)return team()
  if(mine?.dead){if(i===6)observing++;return}
  if(mine?.down){if(i===6)send('chat',{q:1});return}
- if(i===9)return bag()
+ if(i===6&&ally()&&!g.ring)return send('help',{id:ally().id});if(i===9)return bag()
  if(i===8||i===6&&g.ring)return phone()
  if(i===10)return send('slot',{i:p.bag[(p.slot+1)%p.bag.length]})
  if(i===11)return send('use',{i:p.bag[p.slot]})
@@ -159,7 +162,7 @@ function netAction(i){
  if([6,13,14].includes(i))send('interact',{i:i===6?0:i-12})}
 function team(){
  if(!mine)return
- show('team',()=>'<section><small>'+T('live')+' · '+ping+' ms</small><h2>'+T('team')+'</h2>'+row(btn('resume',resume)+btn('talk',voicePanel)+btn('chat',chat)+btn('settings',settings)+btn('leave',leaveRoom))+
+ show('team',()=>'<section><small>'+T('live')+' · '+ping+' ms</small><h2>'+T('team')+'</h2>'+row(btn('resume',resume)+btn('gestures',emotePanel)+btn('talk',voicePanel)+btn('chat',chat)+btn('settings',settings)+btn('leave',leaveRoom))+
  (mine.dead?btn('watch',()=>{observing++;resume()}):mine.down?btn('down',()=>{send('chat',{q:1});resume()}):'')+
  room.list.filter(v=>v.id!==selfId).map(v=>{
  let q=roster.find(b=>b.id===v.id),far=!q||q.dead||mine.dead||mine.down||dist(mine,q)>2.25
@@ -173,9 +176,9 @@ function netFrame(dt){
  if(!p.hide&&!mine.dead&&!mine.aiding&&dist(p,v)<.55){
  let h=min(dt,.048)*speed,dx=(cos(y)*x+sin(y)*z)*h,dz=(sin(y)*x-cos(y)*z)*h
  if(!roster.some(w=>w!==mine&&!w.dead&&!w.hide&&hypot(p.x+dx-w.x,p.z+dz-w.z)<.48&&abs(p.y-w.y)<1))move(p,dx,dz)}
- let blend=1-Math.exp(-dt*16)
+ if(mine.dead)spectate(dt);let blend=1-Math.exp(-dt*16)
  for(let axis of ['x','y','z']){
- p[axis]=mix(p[axis],v[axis],dist(p,v)>1?1:blend*(x||z?.42:1))
+ if(!mine.dead)p[axis]=mix(p[axis],v[axis],dist(p,v)>1?1:blend*(x||z?.42:1))
  e[axis]=mix(e[axis],remote[axis],blend)
  for(let w of roster)w.draw[axis]=mix(w.draw[axis],w[axis],blend)}
  for(let a of objs)if(a.type==='cab'||a.type==='curtains')a.slide=mix(a.slide||0,+a.on,blend)
@@ -185,7 +188,7 @@ function netFrame(dt){
 function netHUD(){
  mixVoices();let b=$('netBar');b.hidden=!!panel
  if(panel||!mine)return
- let live=roster.filter(w=>!w.dead),q=mine.dead?T('watch')+' · '+live.length:mine.down?T('down')+' · '+Math.ceil(mine.down-g.t):mine.aiding?T('assist')+' …':T('team')
+ let live=roster.filter(w=>!w.dead),q=mine.dead?T('watch')+' · '+(room.list.find(u=>u.id===currentView)?.name||'')+' '+Math.ceil(p.hp)+' ♥ · '+live.length+' · '+time():mine.down?T('down')+' · '+Math.ceil(mine.down-g.t):mine.aiding?T('assist')+' …':T('team')
  if(!b.firstChild){let el=document.createElement('button');el.id='teamBtn';el.onclick=team;b.append(el,document.createElement('span'))}
  if(mic&&micMode===1&&!$('ptt')){let a=document.createElement('button');a.id='ptt';a.style.cssText='pointer-events:auto;background:#301923aa;padding:8px';a.textContent=T('holdTalk');a.onpointerdown=ev=>{a.setPointerCapture(ev.pointerId);talk(true)};a.onlostpointercapture=a.onpointercancel=a.onpointerup=()=>talk(false);b.insertBefore(a,b.lastChild)}if(!mic||micMode!==1)$('ptt')?.remove();b.firstChild.textContent=(speaking?'◉ '+speaking+' · ':'')+q+' · '+ping+' ms';b.lastChild.textContent=clock<chatUntil?latest:''}
 
@@ -212,6 +215,14 @@ function person(v,t,lod){
  joint([.086*j,H,0],K,.11,.089,jeans,12,N);joint(K,A,.086,.062,jeans,12,N);box(A[0],A[1]-.027,A[2]+.06,.141,.123,.26,i%2?dark:0xa5a49c,13)
  let B=[j*W,H+.353,0],D=[j*(W+.048),H+.062,-a*.164],F=[j*(W+.036),H-.21,-a*.31+.079]
  if(busy&&(j===1||v.aiding)){F=[j*.154,H+(v.phone?.408:.093),.35];D[2]=.123}
+ if(v.gestureEnd>g.t&&!busy){
+ let u=v.gestureEnd-g.t,f=clamp(min(u,1.55-u)*5)
+ if(j===1||v.gesture===5){
+ let m=v.gesture,k=sin(u*10)
+ let hand=[[.28+.17*k,.87,.14],[.14,.38,.51],[.19,.53,.34+.14*k],[.21,.54+.08*k,.33],[.15+.15*k,.48,.32],[j*.41,.72+.11*k,.17]][m]
+ F=F.map((n,i)=>mix(n,hand[i]+(i===1?H:0),f));D=[j*(W+.09),H+.24+f*.12,.14]
+ }}
+ if(v.repair||v.aiding){F=[.16*j,H+.02+.09*sin(t*10+j),.42];D[2]=.17}
  joint(B,D,.092,.069,C,12,N);joint(D,F,.069,.042,i===3||i===6?tan:C,12,N);joint(F,[F[0],F[1]-.093,F[2]+.045],.047,.04,tan,2,N)
  if(j===1&&v.phone){box(F[0],F[1]+.04,F[2],.088,.175,.014,black);box(F[0],F[1]+.04,F[2]-.01,.08,.152,.008,0x70cadd,6)}
  if(!lod){box(.084*j,H+.063,.133,.087,.098,.017,jeans,12);box(.014*j,H+.208,.14,.006,.407,.009,0xc7b9a5)}
@@ -293,3 +304,40 @@ function mixVoices(){
  if(gain&&levelOf(q.level)>10)speaking=room.list.find(m=>m.id===id)?.name||''}}
 setInterval(()=>{if(!online)mixVoices()},130)
 
+
+// A short server-time playout buffer for spectators. Never feed local prediction into this camera.
+let samples=[],playAt=0,focusFade=0
+function orientation(y,p){
+ let a=cos(y/2),b=sin(y/2),c=cos(p/2),d=sin(p/2)
+ return [a*c,a*d,-b*c,b*d]
+}
+function slerpView(a,b,t){
+ let x=orientation(a.yaw,a.pitch),y=orientation(b.yaw,b.pitch)
+ let d=x.reduce((n,v,i)=>n+v*y[i],0)
+ if(d<0){d=-d;y=y.map(v=>-v)}
+ let r=Math.acos(min(d,1)),s=sin(r),l=s>.00001?sin((1-t)*r)/s:1-t,h=s>.00001?sin(t*r)/s:t
+ let [w,i,j,k]=x.map((v,n)=>l*v+h*y[n])
+ return {yaw:Math.atan2(-2*(i*k+w*j),1-2*(i*i+j*j)),pitch:Math.asin(clamp(2*(w*i-j*k),-1,1))}
+}
+function sampleView(v,t,changed){
+ if(changed){samples=[];playAt=t-.15;focusFade=clock}
+ samples.push({x:v.x,y:v.y,z:v.z,yaw:v.yaw,pitch:v.pitch,low:v.low,down:v.down,t})
+ if(samples.length>16)samples.shift()
+}
+function spectate(dt){
+ if(!samples.length)return
+ let end=samples.at(-1).t
+ playAt=clamp(playAt+dt*clamp(1+(end-playAt-.16)*1.65,.82,1.15),samples[0].t,end)
+ while(samples.length>2&&samples[1].t<=playAt)samples.shift()
+ let [a,b=a]=samples,f=clamp((playAt-a.t)/max(.001,b.t-a.t)),rot=slerpView(a,b,f),u=1-Math.exp(-dt*30)
+ for(let axis of ['x','y','z'])p[axis]=mix(p[axis],mix(a[axis],b[axis],f),u)
+ p.pitch=mix(p.pitch,rot.pitch,u);p.yaw+=wrap(rot.yaw-p.yaw)*u
+ p.low=a.low;p.down=a.down
+}
+function emotePanel(){page('gestures',()=>T('gest').split(',').map((s,i)=>btn(s,()=>{send('gesture',{i});resume()})).join(''),team)}
+function ally(){
+ if(!online||!mine||mine.down||mine.dead)return null
+ return roster.find(q=>q.down&&!q.dead&&q.id!==selfId&&dist(p,q)<2.21&&!ray(cam,pt(q.x,q.y+.36,q.z)))
+}
+
+if(location.protocol==='https:'||location.hostname==='localhost')navigator.serviceWorker?.register('/sw.js').catch(()=>{})
