@@ -1,5 +1,7 @@
 dict(`panelCode|Access terminal|Кодовая панель|Giriş paneli
-liftOut|Return outside|Выйти на улицу|Dışarı çık
+ride|Ride|Сесть|Bin
+dismount|Dismount|Слезть|İn
+releaseWarn|Danger! Release White Fury into the streets?|Опасность! Выпустить Белую Ярость на улицы?|Tehlike! Beyaz Öfke sokağa salınsın mı?
 evac|Patrol rendezvous|Сбор у почтового ящика|Devriye buluşması
 evacWait|Meet here after a successful patrol.|Вернитесь после успешного вмешательства патруля.|Başarılı müdahaleden sonra buraya dön.
 denied|Access denied|Доступ запрещён|Erişim reddedildi
@@ -18,8 +20,7 @@ return911|Patrol leaving|Патруль уходит|Devriye ayrılıyor
 meet911|Meet at the mailbox to escape|Для спасения подойдите к почтовому ящику|Kaçmak için posta kutusuna git
 usedLife|Revived · no chances left|Вы поднялись · шансов больше нет|Canlandırıldın · son şans
 dialog911|911. What's your emergency?~Someone broke in. I need help. Please hurry!~Someone broke in. We need help. Please hurry!~Stay calm. Officers are on their way.~Help is coming. Stay safe.~Emergency dispatch. Tell me what happened.~There's someone in my house. Please send help.~There's someone in our house. Please send help.~Two officers are heading to you now.~Find somewhere safe. Stay quiet.~Dispatch, we are on scene.~All units returning to base.|911. Что случилось?~Кто-то проник в дом. Помогите мне! Скорее!~Кто-то проник в дом. Помогите нам! Скорее!~Сохраняйте спокойствие. Патруль уже в пути.~Помощь близко. Берегите себя.~Экстренная служба. Что произошло?~В моём доме кто-то есть. Пришлите помощь.~В нашем доме кто-то есть. Пришлите помощь.~К вам направлены двое сотрудников.~Укройтесь и не шумите.~Диспетчер, мы на месте.~Возвращаемся на базу.|911. Acil durum nedir?~Biri eve girdi. Yardım edin, çabuk!~Biri eve girdi. Bize yardım edin, çabuk!~Sakin olun. Polis yolda.~Yardım geliyor. Dikkatli olun.~Acil çağrı merkezi. Ne oldu?~Evimde biri var. Yardım gönderin.~Evimizde biri var. Yardım gönderin.~İki polis yolda.~Saklanın. Sessiz olun.~Merkez, olay yerindeyiz.~Tüm ekipler merkeze dönüyor.
-titanFail|You should not have entered|Не стоило входить|Girmemeliydin
-titanDesc|Discover the forbidden experiment.|Обнаружить запретный эксперимент.|Yasak deneyi keşfet.
+beastFree|You released the beast|Вы выпустили зверя|Canavarı serbest bıraktın
 snowWin|Christmas Survivor|Рождественский выживший|Noel kurtulanı
 snowDial|The Last Call|Последний звонок|Son çağrı
 snowArrive|Help Is Here|Помощь прибыла|Yardım geldi
@@ -28,12 +29,12 @@ snowSky|Santa Was Here|Здесь был Санта|Noel Baba buradaydı
 snowSilent|Silent Christmas|Тихое Рождество|Sessiz Noel
 snowFear|Frozen Nightmare|Ледяной кошмар|Donmuş kâbus
 snowTeam|Christmas Together|Рождество вместе|Birlikte Noel`)
-const winterKeys=['snowWin','snowDial','snowArrive','snowSafe','snowSky','snowSilent','snowFear','snowTeam','titanFail']
+const winterKeys=['snowWin','snowDial','snowArrive','snowSafe','snowSky','snowSilent','snowFear','snowTeam','beastFree']
 function seasonWin(team=false){if(g.holiday){unlock('snowWin');unlock('snowSilent');if(g.diff===2)unlock('snowFear');if(team)unlock('snowTeam')}}
 function winter(){return mode==='menu'||!online?opt.holiday:g.holiday}
 function keypad(){
  let digits=''
- function tap(i){if(i==='enterPin'){if(online)send('code',{i:digits});else {lift(p,digits,[p]);pinResult(basement(p)?'granted':'denied')}return}
+ function tap(i){if(i==='enterPin'){if(!confirm(T('releaseWarn')))return;if(online)send('code',{i:digits});else {pinResult(releaseBear(p,digits)?'granted':'denied')}return}
  digits=i==='clearPin'?'':i==='delPin'?digits.slice(0,-1):(digits+i).slice(0,4)
  $('digits').textContent=digits.padEnd(4,'·');tone(558,.06,.04)}
  show('pin',()=>'<section class="pad"><output id="digits">····</output><div>'+[1,2,3,4,5,6,7,8,9,'delPin',0,'clearPin'].map(i=>btn(String(i),()=>tap(i))).join('')+'</div>'+(btn('enterPin',()=>tap('enterPin'))+btn('back',resume))+'</section>')
@@ -53,6 +54,8 @@ function radioLine(i,o){
 function incident(){
  let r=g.unit,t=g.t,txt='',event='',line=-1
  if(r){
+ let X=carX(r,t)
+ if(abs(X)<52&&t>(g.sirenAt||0)){let loc=pt(X,1,16);g.sirenAt=t+.67;tone(72,.72,.14,loc,'triangle',51);if(abs(X)>.3)tone(450,.66,.28,loc,'sine',901)}
  let mineCall=r.by===(online?selfId:'solo'),age=t-r.t
  if(r.stage==='dial'){
  if(mineCall){
@@ -60,7 +63,7 @@ function incident(){
  txt=T('dial')+' '+timer(age)+(line<0?' …':' · '+T('dialog911').split('~')[line])
  }else txt=T('unit911')
  }else if(r.stage==='wait'){txt=T('wait911')+' '+timer(r.eta-t);if(mineCall)unlock('snowDial')
- if(t>r.eta-6&&!g.siren){g.siren=true;for(let i=0;i<3;i++)tone(421,1.62,.29,pt(9,1,14),'sine',885,i*1.76)}
+
  }else if(r.stage==='search'){txt=T('arrive911');unlock('snowArrive')}
  else if(r.stage==='clear'){txt=T('clear911');if(p.hp>0)unlock('snowSafe')}
  else txt=T('return911')
@@ -98,14 +101,5 @@ function atmosphere(t,dt,w,h,menu){
  let gr=ctx.createRadialGradient(w/2,h/2,min(w,h)*.27,w/2,h/2,hypot(w,h)*.52)
  gr.addColorStop(0,'#57000000');gr.addColorStop(1,'rgba(146,9,19,'+z*(.72+(opt.flicker?.14*sin(t*6):0))+')');ctx.fillStyle=gr;ctx.fillRect(0,0,w,h)
  if(t>(g.drum||0)){g.drum=t+1.19-.69*z;tone(68,.23,z*.25);tone(42,.16,z*.15,null,'sine',0,.19);tone(724,.43,.039*z,null,'noise')}}
- if(p.transit>g.t){ctx.fillStyle='rgba(0,0,0,'+clamp((p.transit-g.t)*1.4)+')';ctx.fillRect(0,0,w,h)}
- let age=g.t-p.titan
- if(age>=0&&age<1.28){
- unlock('titanFail')
- if(!g.roar||g.roar!==p.titan){g.roar=p.titan;tone(216,.96,.35*opt.sharp/100,null,'sawtooth',31,0,'sfx');tone(730,1,.41*opt.sharp/100,null,'noise',0,0,'sfx')}
- ctx.fillStyle='rgba(0,0,0,'+clamp(age*1.55)+')';ctx.fillRect(0,0,w,h)
- if(opt.scare&&age>.13&&age<.73){ctx.save();ctx.translate(w/2,h/2);ctx.scale(h/460,h/460);ctx.globalAlpha=opt.scare===1?.54:1
- for(let j of [-1,1]){ctx.scale(-1,1);for(let i=0;i<8;i++){ctx.fillStyle=i%2?'#24344a':'#465369';ctx.beginPath();ctx.moveTo(0,-212+i*40);ctx.lineTo(170,-163+i*41);ctx.lineTo(123,-83+i*43);ctx.lineTo(0,-158+i*42);ctx.fill()}ctx.fillStyle='#ff2514';ctx.shadowColor='red';ctx.shadowBlur=24;ctx.fillRect(34,-77,109,21)}
- ctx.restore()}}
+ if(p.released&&!medals.includes('beastFree'))unlock('beastFree')
 }
-

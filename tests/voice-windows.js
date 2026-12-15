@@ -1,7 +1,7 @@
 const fs=require('fs'),cp=require('node:child_process')
 process.env.PORT='3197';process.env.ALLOWED_ORIGINS='http://127.0.0.1:3196'
 let {rooms}=require('../server/start')
-let page=fs.readFileSync('client/index.html','utf8').replace('boot()\n</script>',`window.onerror=(m,u,l)=>fetch('/error?'+encodeURIComponent(m+l))
+let page=fs.readFileSync('client/index.html','utf8').replace(/boot\(\)\.catch\(error=>.*\n<\/script>/,`window.onerror=(m,u,l)=>fetch('/error?'+encodeURIComponent(m+l))
 window.confirm=()=>true
 save('ws','ws://127.0.0.1:3197/ws')
 boot().then(()=>{if(location.search){document.querySelector('section button').click()}else connect('create',{diff:1,max:2})

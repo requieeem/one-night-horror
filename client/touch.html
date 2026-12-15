@@ -2,7 +2,7 @@
 html,body{overscroll-behavior:none;-webkit-user-select:none}
 #touch{inset:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);width:auto;height:auto}
 #touch button{display:grid;place-items:center;padding:0;line-height:1;border:1px solid #c1cfcfb0;color:#eff5f6;background:#07101866;font-family:Arial,sans-serif;font-size:calc(var(--s)*.41);transition:opacity .14s,background .12s;box-shadow:inset 0 0 0 3px #10171d36,0 3px 10px #0002}
-#touch button.dim{opacity:0;pointer-events:none}
+#touch button.dim{opacity:0!important;pointer-events:none}
 #touch button:active{background:#96545488;border-color:white}
 #touch #stick{right:auto;bottom:auto;border:1px solid #dce2e96e;background:radial-gradient(circle,transparent 50%,#e5e9ef19 51%,transparent 53%,#070a0e55);touch-action:none}
 #knob{background:#ccd6de77;box-shadow:0 3px 12px #090e17;border:1px solid #ffffff99}
@@ -48,4 +48,24 @@ body #ui #phone{overflow-y:auto;max-height:calc(var(--vh) - var(--b) - var(--t) 
 @keyframes raisePhone{from{opacity:.12;transform:translateY(10px)}}
 body #ui #phone>button:nth-of-type(2){color:#f5c595;background:#b55d4430;border-left:2px solid #bb604e;padding:9px 11px}
 @media(max-height:480px){body #ui #phone{padding:21px 19px 13px}body #ui #phone h2{margin:4px 0;font-size:18px}body #ui #phone>button:not(.xphone){min-height:34px;padding-block:5px}}
+</style>
+<style>.expandGame{position:fixed;right:max(20px,env(safe-area-inset-right));top:max(15px,env(safe-area-inset-top));font:26px Arial;z-index:90;color:#ecdab0}</style>
+<style>#ui #atlas{width:auto;padding:12px}#atlas h2{font-size:18px;margin:0 0 8px}#ui #atlas #streetPlan{position:relative;inset:auto;height:auto;width:min(82vw,58vh);display:block;touch-action:none;margin:auto;border-radius:15px}#atlas button{font-size:12px}</style>
+<style>
+.cover .edition{font:600 clamp(9px,1.42vh,15px) system-ui;letter-spacing:.31em;color:#e2c693;margin-bottom:2.5vh;white-space:nowrap}
+.cover .foot{font-size:10px;color:#acb8bc;margin:4vh 0 0}
+body #ui .cover h1{font-family:Georgia,serif;font-weight:400;letter-spacing:-.04em;line-height:.87;filter:none}
+body #ui .cover h1 span{color:#d5a69e;letter-spacing:.074em}
+body #ui .cover h3{letter-spacing:.31em;margin-block:2.2vh 4.4vh}
+body #ui .cover nav{border:0}
+body #ui .cover nav button{padding:1.03vh 0;letter-spacing:.14em;min-height:34px}
+body #ui .cover nav button:before{display:none}
+body #ui .cover nav button:first-child{color:#f9dfa7}
+#ui .lounge footer{position:sticky;bottom:-1px;padding:10px;background:#0a1819fa;border-top:1px solid #ead19b60}
+#ui .lounge footer button:first-child{color:#ffdfa7;background:#742a34;padding:12px 20px;border-radius:5px}
+#ui .lounge .survivor{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:5px 0;background:#24333183;padding:8px}
+#ui .lounge .survivor b{flex:1;overflow-wrap:anywhere}
+#ui .lounge .survivor button{font-size:11px;padding:5px}
+@media(max-height:420px){body #ui .cover nav button{min-height:29px;padding:4px 0}body #ui .cover .foot{margin:2vh 0 0}body #ui .cover h3{margin:1.5vh 0 2vh}}
+@media(max-width:550px){body #ui .cover{width:89vw}body #ui .cover nav button{font-size:14px}}
 </style>

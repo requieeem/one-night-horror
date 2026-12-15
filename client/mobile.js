@@ -41,7 +41,7 @@ function pressTouch(i){
 }
 function layoutEdit(){
  draft=structuredClone(opt.positions||{})
- show('arrange',()=>'<div class="editLine">'+T('arrange')+btn('save',()=>{opt.positions=draft;opt.preset=2;save('opt',opt);settings()})+btn('restore',()=>{draft={};mobile(true)})+btn('back',settings)+'</div>','editor')
+ show('arrange',()=>'<div class="editLine">↔ <input id=tune2 type=range min=65 max=155 value=100 style="width:74px"> ◐ <input id=tune3 type=range min=24 max=100 value=100 style="width:74px">'+btn('save',()=>{opt.positions=draft;opt.preset=2;save('opt',opt);settings()})+btn('restore',()=>{draft={};mobile(true)})+btn('back',settings)+'</div>','editor')
  mobile(true)}
 function mobile(edit=false){
  clearHands();editing=edit
@@ -53,13 +53,16 @@ function mobile(edit=false){
  m.innerHTML='<div id="stick"><div id="knob"></div></div>'
  let s=$('stick'),n=$('knob');s.style.width=s.style.height=J+'px'
  function place(el,x,y,size){
- let pos=(edit?draft:opt.preset===2?opt.positions:null)?.[el.id]
+ let key=(W>H?'wide':'tall')+el.id,layout=edit?draft:opt.preset===2?opt.positions:null,pos=layout?.[key]||layout?.[el.id]
+ size=min(W-12,H-14,size*(pos?.[2]||100)/100);el.style.width=el.style.height=size+'px';el.style.opacity=(pos?.[3]??100)/100
  if(pos){x=pos[0]*W;y=pos[1]*H}
  function at(X,Y){el.style.left=clamp(X-size/2,5,W-size-5)+'px';el.style.top=clamp(Y-size/2,6,H-size-6)+'px'}
  at(x,y)
  if(edit){
- el.onpointerdown=a=>{el.setPointerCapture(a.pointerId)}
- el.onpointermove=a=>{if(el.hasPointerCapture(a.pointerId)){let X=opt.left?bounds.right-a.clientX:a.clientX-bounds.left,Y=a.clientY-bounds.top;at(X,Y);draft[el.id]=[clamp(X/W),clamp(Y/H)]}}
+ el.onpointerdown=a=>{el.setPointerCapture(a.pointerId)
+ let v=draft[key]=[x/W,y/H,pos?.[2]||100,pos?.[3]||100]
+ for(let j of [2,3]){let u=$('tune'+j);u.value=v[j];u.oninput=()=>{v[j]=+u.value;mobile(true)}}}
+ el.onpointermove=a=>{if(el.hasPointerCapture(a.pointerId)){let X=opt.left?bounds.right-a.clientX:a.clientX-bounds.left,Y=a.clientY-bounds.top;at(X,Y);draft[key][0]=clamp(X/W);draft[key][1]=clamp(Y/H)}}
  }}
  const home=()=>place(s,J*.72+pad,H-J*.7-pad,J)
  home()
@@ -128,7 +131,7 @@ for(let ev of ['pointerdown','pointermove','pointerup','pointercancel','lostpoin
 },true)
 window.addEventListener('blur',clearHands)
 document.addEventListener('visibilitychange',clearHands)
-function fullscreen(){if(document.fullscreenElement)document.exitFullscreen();else document.documentElement.requestFullscreen().catch(()=>{})}
+async function fullscreen(){try{let a=document.documentElement;if(document.fullscreenElement||document.webkitFullscreenElement)await (document.exitFullscreen||document.webkitExitFullscreen).call(document);else await (a.requestFullscreen||a.webkitRequestFullscreen).call(a)}catch{alert(['Use Share → Add to Home Screen','Поделиться → На экран Домой','Paylaş → Ana Ekrana Ekle'][opt.lang])}}
 dict(`jump|Jump|Прыжок|Zıpla
 resetTouch|Reset controls|Сбросить управление|Kontrolleri sıfırla
 holiday|Christmas Nightmare|Рождественский кошмар|Noel Kâbusu

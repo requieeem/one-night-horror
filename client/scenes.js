@@ -20,8 +20,8 @@ function stringLights(x,y,z,L,on){
 }
 function cabin(t,menu,list){
  group(0,0,0)
- if(cam.x>50){lab(t,list);if(t>(g.labHum||0)){g.labHum=t+1.85;tone(51,2.35,.07,null,'sine',48,0,'ambience')}return}
- box(26.43,1.55,-22.698,.245,.116,.045,!menu&&g.green>g.t?0x59ffa1:0xd63725,6)
+ box(-8.37,1.7,-5.32,.04,.08,.14,!menu&&g.blackout?red:0x5dffa1,6)
+ if(!menu)fury(t)
  let on=menu||!g.blackout&&!(g.dimUntil>g.t)
  if(winter()){
  if(on&&abs(cam.x+3.36)<6&&cam.y<3&&cam.z>1)list.unshift([-3.36,1.44,5.01,2.1]);if(menu||hypot(cam.x+11,cam.z-10)<9)list.unshift([-11,3.5,10,5])
@@ -29,7 +29,9 @@ function cabin(t,menu,list){
  if(menu||dist(cam,pt(-11,3,10))<(low?19:34))pine(-11,10,8.85,true,true);else cone(-11,0,10,2.26,0,8.8,0x295145,9,7)
  stringLights(-8,5.91,6.16,16,on);stringLights(-2.5,2.72,8.62,5,on)
  for(let s of [-1,1]){box(4.13*s,7.14,0,9.31,.087,12.88,0xcbd5d9,2,0,-s*.47);box(13+1.4*s,3.82,-.5,3.14,.081,9.77,0xb9c8d4,2,0,-s*.47)}
- for(let i=0;i<18;i++){let a=i*pi/9;box(.38*sin(a),2.23+.38*cos(a),6.17,.15,.16,.12,i%4?0x326447:red,0,0,-a)}
+ let entry=doors.find(o=>o.x===0&&o.z===6&&o.y<3)
+ if(entry&&entry.hits<4){let b=leaf(entry);group(b.x,0,b.z,b.r)
+ for(let i=0;i<18;i++){let a=i*pi/9;box(.34*sin(a),1.74+.34*cos(a),.12,.15,.16,.12,i%4?0x326447:red,0,0,-a)}group(0,0,0)}
  }
  if(!menu&&abs(cam.x)<12&&abs(cam.z)<10){
  pine(-3.36,5.01,2.34,on,false)
@@ -45,7 +47,12 @@ function cabin(t,menu,list){
  for(let j=0;j<3;j++)cone(x,.03+j*.45,z,.48-j*.095,.33-j*.084,.45,white,2,9)
  cone(x,1.34,z,.31,.21,.35,black);for(let i of [-1,1])box(x+i*.1,1.19,z+.207,.061,.06,.058,black)
  }
- for(let x of [-25,-12,0,11]){stringLights(x-4,4.4,-22.33,8,true);for(let s of [-1,1])box(x+s*2.25,5.84,-26,5.17,.11,8,white,2,0,-s*.47)}
+ for(let a of homes)if(hypot(a.x-cam.x,a.z-cam.z)<(low?17:32)){
+ let Y=a.two?6:3
+ if(a.i%3)for(let s of [-1,1])box(a.x+s*2.7,Y+1.48,a.z,6.16,.08,11,white,2,0,-s*.47)
+ else box(a.x,Y+.1,a.z,10,.12,10,white,2)
+ stringLights(a.x-5,Y-.18,a.z+5.14,10,on)
+ }
  if(!menu&&g.t>=g.sleigh&&g.t<g.sleigh+12)sleigh((g.t-g.sleigh)/12,t)
  }else{cone(-11,0,10,2,0,7,0x1d4138,9);cone(-3.36,0,5.01,.54,0,1.72,0x285943,9)}
  if(!menu&&winter()&&dist(cam,pt(-4,1,-2))<9){
@@ -55,10 +62,10 @@ function cabin(t,menu,list){
  }
  if(!menu&&g.unit){
  let r=g.unit
- if(opt.flicker&&g.t>r.eta-3&&g.t<r.eta+7)list.unshift([5+sin(t*3)*5,1.6,10,4],[-5,2,10,-3])
+ patrol(r,list)
  for(let q of r.team){
- if(dist(q,cam)>34)continue
- let v=q.draw||q,alpha=r.leave?clamp((g.t-r.leave-15)/3):0
+ if(r.drive&&g.t>r.drive+.75||dist(q,cam)>34)continue
+ let v=q.draw||q,alpha=r.drive?clamp((g.t-r.drive)/.75):clamp(1-(g.t-r.start)/.85)
  person({x:v.x,y:v.y-alpha*2.1,z:v.z,yaw:pi-q.rot,skin:q.j>0?4:5,gait:q.alert||r.neutral&&!r.leave?0:.85,phase:q.walk,officer:true,hand:q.alert?g.t+1:0},t,dist(v,cam)>14)
  if(dist(v,cam)<10)list.unshift([v.x+sin(q.rot),1.36+v.y,v.z+cos(q.rot),-1.74])
  }
@@ -85,50 +92,17 @@ function sleigh(u,t){
  for(let i=1;i<=24;i++)box(-1-i*.37,sin(t*5+i)*.31,cos(i),.044,.042,.044,gold,6)
  group(0,0,0)
 }
-function lab(t,list){
- let u=g.t-p.titan,f=u>=0&&u<1.4?sin(u*2.23):0
- list.splice(0,list.length,[70,4,6,-6],[65,5,1,7],[75,10,2,-8],[70,9,4,6])
- group(70,0,0)
- box(0,-.16,0,21,.32,21,0x39434c,13);box(0,17,0,21,.5,21,0x293642,14)
- for(let j=0;j<4;j++){
- group(70,0,0,j*pi/2)
- box(0,8,-10,20,17,.28,0x253138,14)
- for(let i=-9;i<=9;i+=3){box(i,8,-9.58,.37,17,.65,0x556171,13);box(i,4,-9.18,.22,.25,.24,0xff251d,6);box(i,13,-9.1,2.21,.23,.13,0xc4f6ff,6)
- for(let k=0;k<3;k++)box(i+k*.19,7,-9.15,.074,11,.09,black)}
- box(0,5.5,-9,20,.36,2,0x798996,13);box(0,6.6,-8,20,.095,.08,gold,13)
- }
- group(70,0,-1);box(0,1.25,10.82,2.55,2.5,.12,black);box(0,1.44,10.63,.72,.27,.06,0x52ffbc,6)
- let steel=0x53647b,edge=0xa6b6c8
- for(let i=0;i<8;i++){cone(0,4+i*.69,0,1.57+.62*sin(i*.45),1.47+.56*sin(i*.45),.61,i%2?steel:0x344252,13,10,.77)
- box(0,4.32+i*.69,-1.82,.29,1.64,1.13,edge,13,0,.32);box(0,4.3+i*.69,1.51,.21,.45,.12,red,6)}
- for(let j of [-1,1]){
- for(let [a,b,A,B] of [[[1.23*j,4.36,0],[1.76*j,2.38,.76],1,.81],[[1.76*j,2.38,.76],[1.62*j,.59,0],.65,.83],[[1.99*j,8.57,0],[3.11*j,7.24,-.31],.76,.54],[[3.11*j,7.24,-.31],[2.86*j,5.09,1.42],.53,.68]])joint(a,b,A,B,steel,13)
- for(let k=-1;k<=1;k++){box(1.62*j+.48*k,.39,.73,.45,.74,2.15,edge,13);joint([2.86*j+.32*k,5.1,1.45],[2.59*j+.38*k,4.22,1.94],.19,.03,edge,13)}
- box(2.1*j,8.98,0,1.68,1.24,2.57,edge,13,0,j*.37)
- }
- for(let i=0;i<9;i++)joint([0,4-i*.4,-i*.84],[0,3.6-i*.4,-.84-i*.84],1-i*.09,.92-i*.09,steel,13,8)
- cone(0,9,0,1.16,.86,2.19,black,13)
- group(70,9.93-f*1.6,.89+f,.47*f)
- for(let j of [-1,1]){box(j*.77,.44,0,1.42,1.49,2.37,steel,13,0,-j*.34)
- box(j*.66,.49,1.44,1.06,.29+f*.29,.29,0xff180a,6,0,j*.25)
- box(j*1.26,1.34,-.54,.42,2.62,.84,edge,13,0,-j*.43)}
- box(0,-.42,1.07,1.99,.62,1.76,black,13)
- for(let i=-4;i<5;i++)box(i*.21,-.49,1.96,.13,.49,.15,edge,13)
- group(0,0,0)
-}
-
-
 const suits=[0x9b554a,0x345875,0x8ba123,0x644213,0x826584,0x326487,0x321345,0x762453]
 function person(v,t,lod){
  let i=v.skin,C=v.officer?0x24374b:online?coats[i]:suits[i],tan=[0xe9b996,0x8c553e,0xbf8460,0xe2ad88,0x8a4f39,0xd69a6e,0xd9ad85,0xb27c61][i],hair=[0x43211c,0x251c19,0x171319,0x855232,0x221c20,0x4f352b,0xcf9859,0x241b19][i],jeans=i%3===0?0x293e54:0x292935
- let r=pi-v.yaw,N=lod?6:12,walk=(v.gait||0)*sin(v.phase),c=v.down?.61:v.low||v.aiding?.36:0,H=.93-c+.009*sin(t*2)+.026*abs(walk),W=i%2?.227:.194
+ let r=pi-v.yaw,N=lod?6:12,walk=(v.gait||0)*sin(v.phase),c=v.down?.61:v.ride?.08:v.low||v.aiding?.36:0,H=.93-c+.009*sin(t*2)+.026*abs(walk),W=i%2?.227:.194
  let busy=v.phone||v.aiding||v.hand>g?.t,hit=v.hurt&&g.t-v.hurt<.4
  group(v.x,v.y+(v.air||0),v.z,r)
  cone(0,H-.1,0,W*.85,W,.47,C,12,N,.69)
  cone(0,H+.37,0,W,.087,.135,C,12,N,.68)
  cone(0,H+.47,0,.074,.079,.14,tan,2,N)
  for(let j of [-1,1]){
- let a=j*walk,A=[j*.104,.104+max(0,cos(v.phase)*j)*(v.gait||0)*.109,a*.23-(v.down?.41:0)],K=[.111*j,.484-c*.36,.075+a*.134+c*.65]
+ let a=j*walk,A=[j*.104,.104+max(0,cos(v.phase)*j)*(v.gait||0)*.109,(v.ride?.22+.15*a:a*.23)-(v.down?.41:0)],K=[.111*j,.484-c*.36,.075+a*.134+c*.65]
  joint([.086*j,H,0],K,.11,.089,jeans,12,N);joint(K,A,.086,.062,jeans,12,N);box(A[0],A[1]-.027,A[2]+.06,.141,.123,.26,i%2?dark:0xa5a49c,13)
  let B=[j*W,H+.353,0],D=[j*(W+.048),H+.062,-a*.164],F=[j*(W+.036),H-.21,-a*.31+.079]
  if(busy&&(j===1||v.aiding)){F=[j*.154,H+(v.phone?.408:.093),.35];D[2]=.123}
@@ -169,3 +143,79 @@ function person(v,t,lod){
  group(0,0,0)}
 
 
+function patrol(r,list){
+ let x=carX(r,g.t),t=g.t-r.eta,open=max(clamp(1-abs(t-.4)/1.48),r.drive?clamp(1-abs(g.t-r.drive)/1.2):0)
+ if(abs(x)>52||hypot(x-cam.x,16-cam.z)>48)return
+ group(x,0,16)
+ const paint=0x1b2736,steel=0xacbbc3
+ box(0,.61,0,4.66,.59,1.87,paint,13)
+ box(-.2,1.14,0,2.49,.67,1.75,0x172332,8)
+ box(-.2,1.49,0,2.6,.089,1.84,paint,13)
+ box(1.61,.927,0,1.33,.089,1.86,paint,13)
+ box(2.36,.44,0,.16,.17,1.91,steel,13)
+ for(let k=-3;k<=3;k++)box(2.35,.726,k*.12,.047,.27,.042,steel,13)
+ for(let s of [-1,1]){
+ box(-.18,1.62,s*.38,.34,.16,.74,s>0?0xff2421:0x297aff,opt.flicker&&sin(g.t*5)*s<0?0:6)
+ box(2.34,.76,s*.69,.07,.231,.41,0xffeace,6);box(-2.34,.74,s*.65,.06,.19,.4,red,6)
+ box(-.75,.79,s*.946,1.03,.54,.04,white);box(-.1,1.13,s*.891,.09,.7,.05,paint)
+ for(let j of [-1,1]){
+ let X=j*1.51,Z=s*.92
+ joint([X,.38,Z-.14],[X,.38,Z+.14],.376,.376,black,12,16)
+ for(let i=0;i<6;i++){let a=i*pi/3-x*2.68;box(X+.121*sin(a),.38+.121*cos(a),s*1.07,.067,.21,.03,steel,13,0,-a)}
+ }
+ let a=s*open*1.14;group(x+.97-.56*cos(a),0,16+s*.95+.56*sin(a),a)
+ box(0,.81,0,1.13,.54,.07,white);box(0,.77,0,.91,.12,.088,paint);box(.06,.77,0,.24,.23,.1,gold,13,0,.785)
+ box(0,1.43,0,1.13,.056,.07,paint);box(-.53,1.24,0,.06,.43,.07,paint)
+ group(x,0,16)
+ }
+ group(0,0,0);list.unshift([x+3,.86,16,3.4])
+}
+function fury(t){
+ let u=clamp((g.t-g.gate)/2.4||0),b=g.beast
+ if(hypot(cam.x-25,cam.z+23)<40){
+ box(27.92,1.52,-22.68,.29,.18,.047,u?0x74ff91:red,6)
+ for(let j=-8;j<=8;j++)box(25+j*.27,2+u*4,-22.91,.078,4,.11,0x9eafc0,13)
+ for(let y of [.14,2,3.86])box(25,y+4*u,-22.91,4.55,.11,.15,black,13)
+ if(u)box(25,4.52,-22.91,.33,.32,.3,red,6)
+ }
+ if(!b||dist(cam,b)>38)return
+ let down=b.fell?clamp(min((g.t-b.fell)*2,(b.stun+.8-g.t)*1.25)):0,fur=0xe2e3d6,shade=0xb9c5bf,lod=low||dist(cam,b)>14,lung=.05*sin(t*3),bite=clamp(1-abs(g.t-b.attack-.29)*3)
+ group(b.draw?.x??b.x,0,b.draw?.z??b.z,b.rot)
+ function oval(x,y,z,w,h,d,c,k=12){
+ let N=lod?4:7
+ for(let j=0;j<N;j++){let a=pi*j/N,r=pi/N;cone(x,y-h*cos(a),z,w*sin(a),w*sin(a+r),h*(cos(a)-cos(a+r)),c,k,lod?7:13,d/w)}
+ }
+ let y=1.21-.61*down
+ oval(0,y,0,.69,.69+lung,1.28,fur);oval(0,y+.17,.57,.72,.75,.79,fur)
+ for(let s of [-1,1])for(let j of [-1,1]){
+ let x=.42*s,v=sin(b.step)*s*j*(1-down),z=.72*j+.3*v,h=.16+max(0,v)*.2
+ joint([x,y,z-.29*v],[x,h,z],.32,.19,shade);oval(x,h,z+.1,.23,.15,.32,fur)
+ if(!lod)for(let a=-1;a<=1;a++)box(x+a*.1,h-.064,z+.39,.048,.062,.12,black)
+ }
+ let h=y+.34+lung-.28*bite
+ oval(0,h,1.25,.47,.47,.53,fur)
+ oval(0,h-.1,1.65,.278,.21,.38,shade);oval(0,h-.05,1.97,.178,.12,.098,black)
+ oval(0,h-.32-bite*.14,1.67,.24,.078,.28,black)
+ for(let j of [-1,1]){
+ oval(.32*j,h+.34,1.18,.14,.17,.12,shade)
+ oval(.229*j,h+.084,1.69,.084,.063,.038,0xff1806,6)
+ cone(.148*j,h-.43,1.85,.006,.055,.18,white)
+ if(!lod)cone(.145*j,h-.48-(t%1)*.34,1.85,.016,.002,.081,0xc1d6e3)
+ }
+ group(0,0,0)
+}
+
+function cycles(){
+ for(let b of g.bikes||[]){
+ if(dist(cam,b)>24)continue
+ group(b.x,0,b.z,pi/2-b.yaw)
+for(let a of [-.64,.64])for(let i=0;i<22;i++){let q=pi*i/11+b.spin;box(a+.346*cos(q),.38+.346*sin(q),0,.11,.047,.056,black,0,0,q+pi/2);if(i%2===0)box(a+.163*cos(q),.38+.163*sin(q),0,.336,.01,.01,0xb5bbbd,0,0,q)}
+for(let [x,y,X,Y] of [[-.64,.38,-.21,.86],[-.21,.86,.012,.41],[.012,.41,-.64,.38],[.012,.41,.48,.88],[-.21,.86,.48,.88],[.64,.38,.43,1.08]])joint([x,y,0],[X,Y,0],.027,.025,b.id%2?0xa34135:0x358795,13,6)
+for(let j of [-1,1]){
+ let a=b.spin*.39+(j>0?pi:0)
+ let px=.17*cos(a),py=.41+.17*sin(a)
+ joint([0,.41,j*.064],[px,py,j*.121],.019,.018,0x8f9796,13,6);box(px,py,j*.154,.111,.03,.105,black)
+ }
+ box(-.22,.91,0,.26,.046,.118,black);box(.43,1.08,0,.042,.046,.49,black);group(0,0,0)
+ }
+}

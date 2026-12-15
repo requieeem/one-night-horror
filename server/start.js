@@ -24,7 +24,7 @@ function message(c,a){
  if(!r){
  if(k!=='reconnect'&&now-(c.lastTry||0)<300)return err('invalid')
  c.lastTry=now
- if(a.vsn!==22)return err('version')
+ if(a.vsn!==30)return err('version')
  if(k==='list')return c.send({k:'list',rooms:[...rooms.values()].filter(x=>x.config.public&&!x.game).map(x=>[x.code,x.config.name,x.members.length,x.config.max,x.config.diff])})
  if(k==='create'){
  if(rooms.size>=Number(process.env.MAX_ROOMS||24))return err('full')
@@ -54,11 +54,13 @@ function message(c,a){
  if(k==='kick'&&r.host===m.id&&a.id!==m.id){
  let victim=r.members.find(x=>x.id===a.id)?.ws
  if(victim){victim.send({k:'error',reason:'expired'});remove(victim,true)}return}
+ if(k==='return'&&r.done&&m.id===r.host){r.done=null;r.game=null;r.created=now;r.key=null;for(let u of r.members){u.ready=false;if(u.ws)u.ws.rev=null}lobby(r);return}
  if(r.game){if(!r.done)r.game.input(m.id,a);return}
  if(k==='ready'){m.ready=!m.ready;lobby(r)}
  if(r.host!==m.id)return
+ if(k==='handover'&&r.members.some(u=>u.id===a.id&&u.ws)){r.host=a.id;lobby(r);return}
  if(k==='config'&&a.max>=r.members.length&&a.max<=6){r.config=opts(a);for(let u of r.members)u.ready=false;lobby(r)}
- if(k==='start'&&r.members.length>=2&&r.members.every(q=>q.ready&&q.ws)){
+ if(k==='start'&&r.members.length>=2&&r.members.every(q=>(q.ready||q.id===r.host)&&q.ws)){
  r.game=match(r.members,r.config);r.last=performance.now();r.acc=0;r.started=now;lobby(r)}
 }
 const app=http.createServer((req,res)=>{
@@ -106,7 +108,7 @@ setInterval(()=>{
  for(let m of [...r.members])if(!m.ws&&now-m.left>45000){
  r.members=r.members.filter(x=>x!==m)
  let v=r.game?.players.find(q=>q.id===m.id);if(v){v.dead=true;v.hp=0}lobby(r)}
- if(!r.members.length||!r.game&&now-r.created>1800000||r.done&&now-r.done>45000){
+ if(!r.members.length||!r.game&&now-r.created>1800000||r.done&&now-r.done>150000){
  for(let m of [...r.members])if(m.ws){m.ws.send({k:'error',reason:'expired'});remove(m.ws,true)}
  rooms.delete(r.code);continue}
  if(!r.game||r.done)continue

@@ -7,7 +7,7 @@ const players=members.map(({id,skin},i)=>{
  return {...p,id,skin,x:pos.x,z:pos.z,bag:[],counts:{},in:[0,0,pi,-.38],phone:false,batt:100,vol:70,silent:false,flash:false,hp:100,logs:[],texts:[],next:0,cell:0}
 })
 g.holiday=config.holiday!==false
-for(let i=0;i<Math.ceil(players.length/2);i++)add(9,14.94,.958,-2.04+.96*i)
+for(let i=0;i<Math.ceil(players.length/2);i++){add(9,14.94,.958,-2.04+.96*i);loot.at(-1).stock=1+i}
 e.hp+=floor((players.length-1)/2);g.entry*=1-.035*(players.length-2)
 function finish(n){if(ended===null)ended=n}
 function tone(f,d,v,o){if(o&&events.length<16)events.push(['sound',f,d||.2,min(v||.1,.28),o.x,o.y,o.z])}
@@ -44,7 +44,7 @@ function act(v,a){
  p.next=g.t+.18;p.hand=g.t+.45
  if(k==='low'&&!p.hide)p.low=!p.low
  if(k==='flash'&&p.batt)p.flash=!p.flash
- if(k==='sos'&&p.batt)callHelp(p);if(k==='code')lift(p,i,players)
+ if(k==='sos'&&p.batt)callHelp(p);if(k==='code')releaseBear(p,i)
  if(k==='interact'){
  target=aim()
  if(!p.hide&&target&&hideouts.includes(target)&&players.some(q=>q.hide===hideouts.indexOf(target)+1))return
@@ -77,19 +77,20 @@ function walk(v,dt){
  if(v.dead)return
  select(v)
  let [x,z,y,t,r,b,seq]=p.in
- if(!p.hide&&!(p.transit>g.t)){p.yaw=y;p.pitch=t}
+ if(!p.hide){p.yaw=y;p.pitch=t}
  p.seq=seq
  if(p.aiding){let w=players.find(q=>q.id===p.aiding);if(!w?.down||w.dead||!near(p,w))p.aiding=0
- else if(g.t>=p.until){w.used=true;w.down=0;w.hp=48;w.low=false;p.aiding=0;p.friend=true}}
- if(p.transit>g.t||p.hide||p.phone||p.aiding||g.t-p.inputAt>.35)x=z=0
+ else if(g.t>=p.until){p.rescues=(p.rescues||0)+1;w.used=true;w.down=0;w.hp=48;w.low=false;p.aiding=0;p.friend=true}}
+ if(p.hide||p.phone||p.aiding||g.t-p.inputAt>.35)x=z=0
  let l=hypot(x,z),run=r&&!p.low&&p.st>1&&l>.05,s=(p.down?.38:run?4.6:p.low?1.16:2.51)/max(1,l)*(p.hp>0&&p.hp<25?.82:1)
  let a=pt(p.x,p.y,p.z)
+ if(p.ride){p.low=false;run=false;p.speed=mix(p.speed||0,l?8.15:0,dt*3);s=p.speed/max(1,l)}
  move(p,(cos(y)*x+sin(y)*z)*s*dt,(sin(y)*x-cos(y)*z)*s*dt)
  for(let q of players)if(q!==p&&!q.dead&&!q.hide&&!p.hide&&abs(p.y-q.y)<1.3){
  let dx=p.x-q.x,dz=p.z-q.z,d=hypot(dx,dz)
  if(d<.5){move(p,dx*(.5-d)/(d||1),dz*(.5-d)/(d||1));if(hypot(p.x-q.x,p.z-q.z)<.46)Object.assign(p,a)}}
  leapStep(v,dt);let ds=dist(p,a);p.phase=(p.phase||0)+ds*4.38;p.gait=mix(p.gait||0,clamp(ds/dt/2),dt*9);p.sprint=run?1:0
- p.bob+=ds*4;if(p.bob>pi&&!p.air){p.bob-=pi;pulse(p,run?14:p.low?1.75:7);tone(84,.17,.16,p)}
+ p.bob+=ds*4;if(p.bob>pi&&!p.air){p.bob-=pi;pulse(p,run?14:p.low?1.75:7);tone(p.ride?1660:84,.17,p.ride?.055:.16,p)}
  p.st=clamp(p.st+dt*(run?-10:6),0,100)
  p.breath=clamp(p.breath+dt*(p.hide&&b?-9:4),0,100)
  if(p.hide&&(!b||p.breath<1)&&g.t>(p.nextBreath||0)){p.nextBreath=g.t+2;pulse(p,2.4)}
@@ -110,7 +111,7 @@ function tick(dt){
  let d=dist(e,q),f=wrap(Math.atan2(q.x-e.x,q.z-e.z)-e.rot)
  g.flash=q.flash
  let visible=vision(q)
- let score=(visible?100-d+(d<1.4?35:0):basement(q)?-10:0)+(q.id===focusId&&d>1.45?3:0)+(q.hide&&e.state==='check'&&e.check===q.hide-1?2:0)
+ let score=(visible?100-d+(d<1.4?35:0):0)+(q.id===focusId&&d>1.45?3:0)+(q.hide&&e.state==='check'&&e.check===q.hide-1?2:0)
  if(score>best){best=score;chosen=q}}
  if(chosen.id!==focusId)e.susp*=.65
  focusId=chosen.id;select(chosen);blackout();environment(dt);for(let q of players)mendStep(q,players)
@@ -130,7 +131,7 @@ function tick(dt){
 }
 function snapshot(){
  let {route,goal,visits,trail,checked,last,heard,...npc}=e
- let state={intro:g.intro,unit:g.unit&&{...g.unit,team:g.unit.team.map(({route,...q})=>q)},cool:g.cool,savedByPolice:g.savedByPolice,green:g.green,holiday:g.holiday,sleigh:g.sleigh,dimUntil:g.dimUntil,marks:g.marks,blackout:g.blackout,t:g.t,diff:g.diff,weather:g.weather,lightning:g.lightning,silence:g.silence,entry:g.entry,aid:g.aid,signalStage:g.signalStage,thrown:g.thrown,dust:g.dust}
+ let state={bikes:g.bikes,beast:g.beast,gate:g.gate,intro:g.intro,unit:g.unit&&{...g.unit,team:g.unit.team.map(({route,...q})=>q)},cool:g.cool,savedByPolice:g.savedByPolice,green:g.green,holiday:g.holiday,sleigh:g.sleigh,dimUntil:g.dimUntil,marks:g.marks,blackout:g.blackout,t:g.t,diff:g.diff,weather:g.weather,lightning:g.lightning,silence:g.silence,entry:g.entry,aid:g.aid,signalStage:g.signalStage,thrown:g.thrown,dust:g.dust}
  return {k:'snap',state,npc,players:players.map(({in:input,...v})=>v),objects:objs.map(o=>o.type==='door'?[o.a,o.to,o.lock,o.hits,o.swing,o.repairs]:o.type==='chair'?[o.x,o.z]:+!!o.on),loot,events:events.splice(0),ended}}
-return {players,input,tick,snapshot,g,e,objs,loot,free,doors,grid,pulse,ai,aim}
+return {players,input,tick,snapshot,g,e,objs,loot,free,doors,grid,pulse,ai,aim,path,homes,move,interact,progressWorld}
 

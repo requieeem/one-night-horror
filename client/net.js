@@ -60,7 +60,7 @@ const esc=x=>String(x??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replac
 const field=(k,v,max=18)=>'<label>'+T(k)+'<input type=text maxlength="'+max+'" id="n'+k+'" value="'+esc(v)+'"></label>'
 const row=x=>'<div class=row>'+x+'</div>'
 function invited(){let code=new URLSearchParams(location.search).get('room');if(code)joinScreen(code)}
-function send(k,o={}){if(socket?.readyState===1&&socket.bufferedAmount<32768)socket.send(JSON.stringify({...o,k,vsn:22}))}
+function send(k,o={}){if(socket?.readyState===1&&socket.bufferedAmount<32768)socket.send(JSON.stringify({...o,k,vsn:30}))}
 function disconnect(){stopMic();if(socket){send('leave');socket.onclose=null;socket.close()}socket=null;online=false;room=null;token=null;mine=null;remote=null;roster=[];historyNet=[];retry=0;$('netBar').innerHTML=''}
 function leaveRoom(){disconnect();main()}
 function failure(k){disconnect();mode='menu';page('coop',()=>'<p>'+T(k)+'</p>',hub)}
@@ -91,7 +91,8 @@ async function copyValue(invite){
  try{if(invite&&navigator.share)return await navigator.share({url:v});await navigator.clipboard.writeText(v);$('copied').textContent='✓ '+room.code}catch{prompt(T('copy'),v)}}
 function lobby(){
  let host=selfId===room.host,c=room.config
- show('room',()=>'<section><small>'+esc(c.name)+' · '+word('diff',c.diff)+' · '+T('ff').split(' ·')[0]+' '+(c.ff?'✓':'—')+' · <span id="ping">'+ping+' ms</span></small><h2>'+room.code+'　<small>'+room.list.length+'/'+c.max+'</small></h2>'+room.list.map(m=>'<div class=survivor><span class=swatch style="background:#'+coats[m.skin].toString(16)+'"></span><b>'+(m.id===room.host?'♛ ':'')+esc(m.name)+'</b>'+cast[m.skin]+' '+(!m.connected?'…':m.ready?'✓':'○')+(host&&m.id!==selfId?btn('kick',()=>send('kick',{id:m.id})):'')+'</div>').join('')+row(btn('talk',voicePanel)+btn('ready',()=>send('ready'))+(host?btn('go',()=>send('start'),room.list.length<2||room.list.some(m=>!m.ready||!m.connected))+btn('settings',configScreen):'')+btn('chat',chat))+row(btn('copy',()=>copyValue(false))+btn('invite',()=>copyValue(true))+btn('leave',leaveRoom))+'<small id=copied></small><p id=recent>'+esc(historyNet.at(-1))+'</p></section>')}
+ let wait=room.list.length<2?'waiting30':room.list.some(m=>!m.connected||!m.ready&&m.id!==room.host)?'ready30':''
+ show('room',()=>'<section class="lounge"><small>'+esc(c.name)+' · '+word('diff',c.diff)+'　<span id="ping">'+ping+' ms</span></small><h2>'+room.code+'　<small>'+room.list.length+' / '+c.max+'</small></h2>'+row(btn('copy',()=>copyValue(false))+btn('invite',()=>copyValue(true))+'<small id=copied></small>')+room.list.map(m=>'<div class=survivor><span class=swatch style="background:#'+coats[m.skin].toString(16)+'"></span><b>'+esc(m.name)+'</b> '+cast[m.skin]+' '+(!m.connected?'…':m.id===room.host?'♛':m.ready?'✓':'○')+(host&&m.id!==selfId?btn('♛',()=>{if(confirm(T('handover')))send('handover',{id:m.id})})+btn('kick',()=>send('kick',{id:m.id})):'')+'</div>').join('')+row(btn('talk',voicePanel)+btn('chat',chat)+(host?btn('settings',configScreen):''))+'<p id=recent>'+esc(historyNet.at(-1))+'</p><footer>'+(host&&wait?'<small>'+T(wait)+'</small>':'')+row((host?btn('go',()=>send('start'),!!wait):btn('ready',()=>send('ready')))+btn('leave',leaveRoom))+'</footer></section>')}
 function chat(){
  page('chat',()=>'<div id=messages></div><input type=text id=line maxlength=160>'+row(btn('post',()=>{if($('line').value)send('chat',{body:$('line').value});$('line').value=''})+btn('back',online?resume:lobby))+row(T('quick').split(',').map((s,q)=>btn(s,()=>{send('chat',{q});if(online)resume()})).join(''))+row(room.list.filter(v=>v.id!==selfId).map(v=>btn(T('block')+' · '+esc(v.name)+(muted.has(v.id)?' ✓':''),()=>{muted.has(v.id)?muted.delete(v.id):muted.add(v.id);chat()})).join('')),online?resume:lobby)
  $('line').onkeydown=a=>{if(a.key==='Enter'){send('chat',{body:a.target.value});a.target.value=''}};showChat()}
@@ -104,7 +105,7 @@ function receive(a){
  case 'joined':selfId=a.id;token=a.token;retry=0;break
  case 'rtc':signal(a);break
  case 'mic':{let u=room.list.find(v=>v.id===a.id);if(u)u.mic=a.on;mesh();break}
- case 'room':room=a;mesh();if(!room.playing&&!['chat','create','talk'].includes(panel))lobby();break
+ case 'room':room=a;mesh();if(!a.playing&&mode==='end'){mode='menu';mine=null;roster=[];currentView=null}if(!room.playing&&!['chat','create','talk'].includes(panel))lobby();break
  case 'chat':if(!muted.has(a.id)){latest=a.name+' · '+(a.q>=0?word('quick',a.q):a.body);historyNet.push(latest);historyNet=historyNet.slice(-45);chatUntil=clock+5;showChat()}break
  case 'snap':syncWorld(a);break}}
 
@@ -113,11 +114,11 @@ function syncWorld(a){
  if(!online){online=true;latest='';chatUntil=0;let old=opt.level;opt.level=a.state.diff;reset();opt.level=old;document.body.append($('netBar'));seq=0;observing=0;currentView=null;pending=0}
  if(panel==='connecting')resume()
  let last=mine,old=roster;roster=a.players;mine=roster.find(v=>v.id===selfId);if(!mine)return
- for(let v of roster){let q=old.find(w=>w.id===v.id);v.draw=(q&&q.transit===v.transit?q.draw:null)||pt(v.x,v.y,v.z)}
+ for(let v of roster){let q=old.find(w=>w.id===v.id);v.draw=(q?q.draw:null)||pt(v.x,v.y,v.z)}
  if(mine.dead&&mic)stopMic();let live=roster.filter(v=>!v.dead)
  let v=mine.dead?live[observing%live.length]||mine:mine
- if(v.transit!==p.transit){p.transit=v.transit;p.yaw=v.yaw;p.pitch=v.pitch;currentView=null}
- p.service=v.service;p.titan=mine.titan;p.safeLab=mine.safeLab;p.remotePhone=mine.dead&&v.phone
+
+ p.ride=v.ride;p.distance=mine.distance;p.visited=mine.visited;p.callsMade=mine.callsMade;p.rescues=mine.rescues;p.service=v.service;p.released=mine.released;p.remotePhone=mine.dead&&v.phone
  if(mine.dead)sampleView(v,a.state.t,currentView!==v.id||dist(p,v)>6);if(currentView!==v.id){currentView=v.id;Object.assign(p,pt(v.x,v.y,v.z));p.yaw=v.yaw;p.pitch=v.pitch}
  if(mine.dead&&samples.length===1)p.height=v.down?.39:v.low?.91:1.62
  if(mine.hurt!==last?.hurt&&mine.hurt){g.injury=a.state.t;g.hitSeed=random()*6;g.shock=.61;p.fear=1;tone(136,.44,.34,null,'triangle',32)}
@@ -129,8 +130,9 @@ function syncWorld(a){
  if(v.aiding||v.hand>g.t)g.hand=g.t+.27
  $('slit').className=v.hide?hideouts[v.hide-1].type:''
  let ring=g.ring
+ if(a.state.beast){let w=a.state.beast;w.draw=g.beast?.draw||pt(w.x,0,w.z)}
  if(g.unit&&a.state.unit)for(let u of a.state.unit.team){let q=g.unit.team.find(i=>i.j===u.j);u.draw=q?.draw||pt(u.x,u.y,u.z)}
- if(mine.titan&&!last?.titan)unlock('titanFail');if(mine.used&&!last?.used)msg('usedLife')
+ if(mine.used&&!last?.used)msg('usedLife')
  Object.assign(g,a.state,{batt:v.batt,silent:v.silent,vol:v.vol,flash:v.flash,ring:mine.ring||0,logs:mine.logs.map(([t,a])=>[new Date((1427+t*373/1440)*60000).toISOString().slice(11,16),a]),texts:mine.texts,calls:mine.logs.length})
  if(panel==='phone'&&!!ring!==!!g.ring)phone()
  if(mine.friend)unlock('friend');if(mine.team)unlock('teamwork')
@@ -152,7 +154,8 @@ function syncWorld(a){
  let n=a.ended,won=n>0&&!mine.dead&&!mine.down
  unlock('together');if(won){seasonWin(true);if(live.length>1)unlock('alone');if(live.length===roster.length)unlock('unbroken');if(g.diff===2)unlock('squad');if(n===2)unlock('perfect');if(live.length===6)unlock('six')}
  let s=read('coStats')||{matches:0,wins:0,duration:0};s.matches++;if(won)s.wins++;s.duration+=floor(g.t);save('coStats',s)
- disconnect();release();$('hud').hidden=true;$('touch').innerHTML='';$('slit').className='';ending(won?n:0);ui.querySelectorAll('button').forEach(b=>{if(b.textContent!==T('menu'))b.remove()});let again=document.createElement('button');again.textContent=T('coop');again.onclick=hub;ui.querySelector('section').append(again)
+ online=false;stopMic();$('netBar').innerHTML='';release();$('hud').hidden=true;$('touch').innerHTML='';$('slit').className='';ending(won?n:0);ui.querySelectorAll('button').forEach(b=>{if(b.textContent!==T('menu'))b.remove()});let again=document.createElement('button');again.textContent=T('return30');again.onclick=()=>send('return');if(selfId===room.host)ui.querySelector('section').append(again)
+ let stats=document.createElement('p');stats.textContent=room.list.map(u=>{let v=roster.find(a=>a.id===u.id);return u.name+' · '+(v&&!v.dead?Math.ceil(v.hp)+' ♥':'—')}).join('　');ui.querySelector('section').append(stats)
  }}
 function netAction(i){
  if(i===15)return team()
@@ -178,13 +181,13 @@ function netFrame(dt){
  if(pending<=0){pending=.05;send('move',{v:[x,z,y,p.pitch,+k(4),+k(12),++seq]});if(mine.phone!==(panel==='phone'))send('phone',{i:panel==='phone'})}
  let speed=(p.down?.38:k(4)&&p.st>1&&!p.low?4.6:p.low?1.16:2.51)/max(1,hypot(x,z))*(p.hp>0&&p.hp<25?.82:1)
  if(!p.hide&&!mine.dead&&!mine.aiding&&dist(p,v)<.55){
- let h=min(dt,.048)*speed,dx=(cos(y)*x+sin(y)*z)*h,dz=(sin(y)*x-cos(y)*z)*h
+ if(p.ride)speed=(mine.speed||0)/max(1,hypot(x,z));let h=min(dt,.048)*speed,dx=(cos(y)*x+sin(y)*z)*h,dz=(sin(y)*x-cos(y)*z)*h
  if(!roster.some(w=>w!==mine&&!w.dead&&!w.hide&&hypot(p.x+dx-w.x,p.z+dz-w.z)<.48&&abs(p.y-w.y)<1))move(p,dx,dz)}
  if(mine.dead)spectate(dt);else p.air=mix(p.air||0,mine.air||0,1-Math.exp(-dt*28));let blend=1-Math.exp(-dt*16)
  for(let axis of ['x','y','z']){
  if(!mine.dead)p[axis]=mix(p[axis],v[axis],dist(p,v)>1?1:blend*(x||z?.42:1))
  e[axis]=mix(e[axis],remote[axis],blend)
- for(let q of g.unit?.team||[])if(q.draw)q.draw[axis]=mix(q.draw[axis],q[axis],blend);for(let w of roster)w.draw[axis]=mix(w.draw[axis],w[axis],blend)}
+ if(g.beast?.draw)g.beast.draw[axis]=mix(g.beast.draw[axis],g.beast[axis],blend);for(let q of g.unit?.team||[])if(q.draw)q.draw[axis]=mix(q.draw[axis],q[axis],blend);for(let w of roster)w.draw[axis]=mix(w.draw[axis],w[axis],blend)}
  for(let a of objs)if(a.type==='cab'||a.type==='curtains')a.slide=mix(a.slide||0,+a.on,blend)
  g.shock=max(0,g.shock-dt);p.fear=clamp(p.fear+dt*(e.state==='chase'?.54:-.075))
  if((p.down||p.fear>.4)&&clock>(g.netBeat||0)){g.netBeat=clock+.76;tone(62,.27,.18);tone(640,.52,.057,null,'noise')}

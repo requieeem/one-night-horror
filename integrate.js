@@ -1,7 +1,6 @@
 module.exports=(edit,read)=>{
 edit('<title>', '<link rel="manifest" href="/manifest.webmanifest"><link rel="apple-touch-icon" href="/icon.png"><title>')
-edit("btn('new',difficulty)","btn('solo',difficulty)+btn('coop',hub)+btn('skin',()=>wardrobe(main))")
-edit("+btn('extras',extras)+btn('credits',()=>page('credits',()=>'<p>'+T('author')+'</p>'))","+btn('credits',()=>page('credits',()=>'<p>'+T('author')+'</p>'+btn('extras',extras)))")
+edit("btn('solo',difficulty)","btn('solo',difficulty)+btn('coop',hub)")
 edit("function writeSave(){","function writeSave(){if(online)return false;")
 edit("if(!data){tally","if(!data&&!online){tally")
 edit("function pause(){","function pause(){if(online)return team();")

@@ -15,9 +15,9 @@ for(let i=0;i<30;i++)update(step)
 writeSave();reset(checkpoint);ok(objs.filter(a=>['radio','tap','micro','cab','tv'].includes(a.type)).every(a=>a.on),'snapshot')
 for(let o of doors){ok(nearDoor(o,o.x,o.y-1.1,o.z,.23),'door closed');o.hits=4;ok(!nearDoor(o,o.x,o.y-1.1,o.z,.23),'door fragments')}
 opt.level=1;reset();let door=doors.find(o=>o.z===6&&o.x===0);door.lock=true;g.t=125;g.entry=100;e.x=0;e.y=0;e.z=7;g.event=g.call=999
-let stages=new Set()
-for(let i=0;i<700;i++){stages.add(door.hits);update(step)}
-ok(stages.size===5&&e.z<6,'break '+[...stages]+' '+e.z)
+let stages=new Set(),entered=false
+for(let i=0;i<700;i++){stages.add(door.hits);update(step);if(e.z<6)entered=true}
+ok(stages.size===5&&entered,'break '+[...stages]+' '+e.z)
 target=loot.find(a=>a.i===5);interact();bag();Array.from(document.querySelectorAll('section button')).find(b=>b.textContent===T('discard')).click();ok(!p.bag.includes(5)&&loot.some(a=>a.dropped),'drop')
 for(let i=0;i<3;i++){opt.lang=i;for(let [k,a] of Object.entries(strings))ok(a.length===3&&a[i],k);ok(T('voice').split('~').length===20,'lines');awards();statistics();settings();resume()}
 for(let i=0;i<6;i++){opt.quality=i;resize();render(2,.016);ok(!gl.getError(),'graphics '+i)}

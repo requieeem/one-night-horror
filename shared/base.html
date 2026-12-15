@@ -78,7 +78,7 @@ label{gap:10px;min-height:42px}label select,label input{max-width:49%}input{acce
 @media(max-height:510px){.choose p{font-size:13px;min-height:0;margin:.45em 0}.tier{padding:6px}.choose h2{font-size:20px;margin:.35em 0}.cover nav button{padding-block:.32vh}.choose small{display:none}.cover h1{font-size:10vh}}
 @media(max-width:600px){.cover h1{font-size:min(15vw,10vh)}.cover nav button{min-height:min(5.4vh,43px)}.choose{background:#05080c78}.report b{font-size:17px}#ui.panel{padding:3vw}.tabs{gap:4px}.tabs button{font-size:11px}}
 </style><canvas id="world"></canvas><canvas id="rain"></canvas><div id="shade"></div><div id="slit"></div><div id="fx"></div>
-<div id="fps" style="position:fixed;top:1%;left:1%;pointer-events:none;z-index:6;font:12px monospace"></div><button id="skip" hidden></button><div id="hud" hidden><i id="dot"></i><div id="tip"></div><div id="note"></div><div id="sub"></div><div id="stats"></div></div><div id="touch"></div><div id="ui">UNKNOWN CALLER　 /　 0%</div>
+<div id="fps" style="position:fixed;top:1%;left:1%;pointer-events:none;z-index:6;font:12px monospace"></div><button id="skip" hidden></button><div id="hud" hidden><i id="dot"></i><div id="tip"></div><div id="note"></div><div id="sub"></div><div id="stats"></div></div><div id="touch"></div><div id="ui">UNKNOWN CALLER　 0%</div>
 <svg width="0" height="0"><filter id="rough"><feTurbulence type="fractalNoise" baseFrequency=".54" numOctaves="3" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="2.4"/></filter></svg>
 <script>
 'use strict';
@@ -111,7 +111,7 @@ precision highp float;
 varying vec3 pos,N,C,V;
 varying float K;
 uniform vec3 eye;
-uniform float snowCover,patrolLight;uniform vec4 lights[6];
+uniform float carPos,snowCover,patrolLight;uniform vec4 lights[6];
 uniform float flash,fog,sky,tm,bright,wet,detail;uniform vec3 stalker;
 float h(vec2 p){vec3 q=fract(p.xyx*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
 float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+1.),f.x),f.y);}
@@ -170,7 +170,7 @@ if(snowCover>.5 && w.x<40. && (abs(w.x)>8.05||abs(w.z)>6.06||w.y>5.94)){
  if(K==5.&&w.y<.06)snow=.36;
  col=mix(col,l*vec3(.72,.84,.96)*m+vec3(.034,.042,.067),snow);
 }
-if(patrolLight>0.){vec3 d0=w-vec3(1.,1.,11.);col+=mix(vec3(.08,.18,1.),vec3(.95,.025,.01),.5+.5*sin(tm*5.+w.x*.4))*max(0.,1.-length(d0)/10.)*.57;}
+if(patrolLight>0.){vec3 d0=w-vec3(carPos,1.5,16.);col+=mix(vec3(.08,.18,1.),vec3(.95,.025,.01),.5+.5*sin(tm*5.+w.x*.4))*max(0.,1.-length(d0)/10.)*.57;}
 
 if(mat==8.&&N.y>.8&&wet>.1){
 float ripple=noise(vec2(w.x*14.,w.z*34.+tm*.47));
@@ -194,7 +194,7 @@ precision highp float;
 varying vec3 pos,N,C,V;
 varying float K;
 uniform vec3 eye,stalker;
-uniform float snowCover,patrolLight;uniform vec4 lights[4];
+uniform float carPos,snowCover,patrolLight;uniform vec4 lights[4];
 uniform float sky,bright,fog,flash,wet,tm;
 float h(vec2 p){vec3 q=fract(p.xyx*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
 void main(){
@@ -221,7 +221,7 @@ if(snowCover>.5 && w.x<40. && (abs(w.x)>8.05||abs(w.z)>6.06||w.y>5.94)){
  if(K==5.&&w.y<.06)snow=.36;
  col=mix(col,l*vec3(.72,.84,.96)*m+vec3(.034,.042,.067),snow);
 }
-if(patrolLight>0.){vec3 d0=w-vec3(1.,1.,11.);col+=mix(vec3(.08,.18,1.),vec3(.95,.025,.01),.5+.5*sin(tm*5.+w.x*.4))*max(0.,1.-length(d0)/10.)*.57;}
+if(patrolLight>0.){vec3 d0=w-vec3(carPos,1.5,16.);col+=mix(vec3(.08,.18,1.),vec3(.95,.025,.01),.5+.5*sin(tm*5.+w.x*.4))*max(0.,1.-length(d0)/10.)*.57;}
 
 if(k==6.)col=C;
 if(k==7.)col=C*(.55+.45*h(floor(uv*170.)+floor(tm*19.)));
@@ -251,12 +251,13 @@ let chunks=[],cache=new Float32Array(262144),view={},low=false,visibleVertices=0
 function bake(){
 let bins=new Map()
 for(let i=0;i<verts.length;i+=30){let x=verts[i],y=verts[i+1],z=verts[i+2],key=[floor(x/5),floor(y/3),floor(z/5)].join(',')
+if(y>.075&&y<5.9&&homes.some(a=>abs(a.x-x)<4.76&&abs(a.z-z)<4.72))key+=':inside'
 if(!bins.has(key))bins.set(key,[]);let v=bins.get(key);for(let j=i;j<i+30;j++)v.push(verts[j])}
 let v=new Float32Array(verts.length),offset=0
-for(let b of bins.values()){
+for(let [key,b] of bins){
 let X=Infinity,Y=X,Z=X,A=-X,B=A,C=A
 for(let i=0;i<b.length;i+=10){X=min(X,b[i]);Y=min(Y,b[i+1]);Z=min(Z,b[i+2]);A=max(A,b[i]);B=max(B,b[i+1]);C=max(C,b[i+2])}
-chunks.push({first:offset/10,n:b.length/10,x:(X+A)/2,y:(Y+B)/2,z:(Z+C)/2,r:.5*hypot(A-X,B-Y,C-Z)+.38,inner:X>-7.8&&A<7.8&&Z>-5.8&&C<5.8&&Y>.1&&B<5.84})
+chunks.push({home:key.endsWith(':inside'),first:offset/10,n:b.length/10,x:(X+A)/2,y:(Y+B)/2,z:(Z+C)/2,r:.5*hypot(A-X,B-Y,C-Z)+.38,inner:X>-7.8&&A<7.8&&Z>-5.8&&C<5.8&&Y>.1&&B<5.84})
 v.set(b,offset);offset+=b.length}
 return v}
 function geometry(){
@@ -266,7 +267,7 @@ function flush(){if(start>=0){gl.drawArrays(gl.TRIANGLES,start,end-start);visibl
 for(let c of chunks)c.depth=(c.x-cam.x)**2+(c.y-cam.y)**2+(c.z-cam.z)**2+c.r*c.r*.026
 chunks.sort((a,b)=>a.depth-b.depth)
 for(let c of chunks){let x=c.x-cam.x,y=c.y-cam.y,z=c.z-cam.z,d=x*sn-z*cs,q=d*fw+y*up,r=c.r
-if((menu&&c.inner)||q< -r||abs(x*cs+z*sn)>q*u+r*hypot(1,u)||abs(y*fw-d*up)>q*v+r*hypot(1,v)||(low&&q-r>31&&r<6)){flush();continue}
+if((c.home&&c.depth>(low?13:24)**2)||(c.depth>(low?30:49)**2&&r<8)||(menu&&c.inner)||q< -r||abs(x*cs+z*sn)>q*u+r*hypot(1,u)||abs(y*fw-d*up)>q*v+r*hypot(1,v)||(low&&q-r>31&&r<6)){flush();continue}
 if(end!==c.first)flush();if(start===-1)start=c.first;end=c.first+c.n}
 flush()}
 function draw(buf,len){gl.bindBuffer(gl.ARRAY_BUFFER,buf);if(!len){if(verts.length>cache.length)cache=new Float32Array(verts.length*2);cache.set(verts);gl.bufferData(gl.ARRAY_BUFFER,cache.subarray(0,verts.length),gl.DYNAMIC_DRAW);len=verts.length/10}
@@ -351,10 +352,7 @@ for(let i=0;i<3;i++){let z=-2.47+i*.97;if(j===1||j===2||j===3&&i===2)continue
 box(15.07,y+.221,z,.54,.374,.813,i===j?blue:0xb98e5e,2);box(15.07,y+.224,z,.55,.385,.073,0xc6af86,2)}}
 locker();box(10.62,1.42,-2.15,.082,1.2,2.35,0x634638,14)
 for(let i=0;i<6;i++){box(10.716,1.47,-3+i*.302,.065,.48,.042,i%2?red:gold);box(10.716,1.76,-3+i*.302,.062,.158,.12,0x9da5a9,13)}
-group(15.09,0,2.01,pi/2)
-for(let a of [-.64,.64])for(let i=0;i<22;i++){let q=pi*i/11;box(a+.346*cos(q),.38+.346*sin(q),0,.11,.047,.056,black,0,0,q+pi/2);if(i%2===0)box(a+.163*cos(q),.38+.163*sin(q),0,.336,.01,.01,0xb5bbbd,0,0,q)}
-for(let [x,y,X,Y] of [[-.64,.38,-.21,.86],[-.21,.86,.012,.41],[.012,.41,-.64,.38],[.012,.41,.48,.88],[-.21,.86,.48,.88],[.64,.38,.43,1.08]])joint([x,y,0],[X,Y,0],.027,.025,0x9c4436,13,6)
-box(-.22,.91,0,.26,.046,.118,black);box(.43,1.08,0,.042,.046,.49,black);group(0,0,0);solid(15.09,.56,2.01,.48,1.12,2.01)
+
 for(let i=0;i<6;i++)box(12.93,.014,4.52+i*1.16,1.79,.03,1.09,0x898881,14)
 for(let i=0;i<5;i++)for(let x of [10.4,15.6]){let z=6.5+i*.89;cone(x,0,z,.41,.29,.55+.15*cos(i),0x345438,9,9);solid(x,.3,z,.64,.6,.64)}
 }
@@ -403,7 +401,8 @@ obj('cab',x,.51,-4.9,{on:false});if(i===2)box(x,1.03,-5.42,.77,.04,.6,blue);if(!
 block(-7.353,1,-5.334,.98,2,1.046,0xbac2c4,13);obj('cab',-7.353,1,-4.787,{on:false,fridge:true})
 table(-5,0,-2.25,2.17,.78,.98);for(let j=0;j<3;j++)cone(-5.75,1.024+j*.027,-2.26,.14,.18,.03,white)
 wall(6,0,-3,6,pi/2,'door');ward(3.31,0,-5.4);shelf(7,0,-5.52);lamp(7,0,-2);block(7,.5,-.73,1.4,1,1,white);box(7,.54,-1.25,.77,.77,.05,black)
-block(4.35,1.46,-5.84,.64,.93,.17,black);box(4.35,1.5,-5.74,.44,.5,.07,red);obj('power',4.35,1.46,-5.67)
+block(-8.2,1.46,-5.32,.23,.92,.66,0x586473,13);box(-8.33,1.46,-5.32,.05,.84,.6,0x8f9aa2,13)
+box(-8.38,1.42,-5.54,.056,.27,.04,black);obj('power',-8.4,1.46,-5.32)
 rug(0,0,5.18,2,1);plant(-1.46,0,5.4)
 for(let y of [0,3]){for(let x of [-1.65,1.65])box(x,y+2.75,5.9,.37,.14,.05,blue)}
 }
@@ -429,12 +428,9 @@ solid(2.34*s,.5,7.27,.13,1,2.1)
 box(s*1.21,1.89,6.18,.22,.49,.19,black);box(s*1.21,1.88,6.26,.16,.33,.16,0xffc47c,6);cone(s*1.21,2.12,6.22,.21,.081,.1,black,0,6)
 box(s*1.21,1.88,6.36,.018,.35,.02,black)
 for(let i=0;i<4;i++){box(13*s,5.2,11+i*.28,.04,.06,.33,black)}
-for(let i=-2;i<=2;i++)for(let a of [-3,0,3])for(let y of [1.55,4.55]){let x=i*13+a
-if(s>0)box(x,y,24.372,.074,1.63,.077,dark)
-box(x,y+s*.8,24.35,1.68,.11,.12,white)}
 for(let j=-4;j<=4;j++)box(4*j,.06,s===1?12.93:19.09,3.95,.115,.2,0x9b9b9c,14)
 }
-for(let i=-2;i<=2;i++){let x=i*13;box(x,1.25,24.3,1.36,2.5,.22,wood,4);box(x,2.7,23.7,4.58,.24,1.87,blue);for(let a of [-1,1])box(x+a*1.95,1.25,23,.18,2.55,.18,white)}
+
 for(let i=0;i<7;i++){box(14.4,.24+i*.29,4.14,1.54,.274,.05,0x697277,13)}
 for(let i=0;i<2;i++){let x=14.49+i*.77;block(x,.5,5.53,.66,1,.66,i?0x214c42:0x213548,14);box(x,1.01,5.53,.74,.08,.74,black)}
 for(let x of [-5,3]){for(let s of [-1,1]){let w=x<0?3.44:5.37;box(x+w*.5*s,6+w*.25,6.56,w*1.137,.16,.18,white,0,0,-s*.47)}}
@@ -487,8 +483,7 @@ for(let i=-8;i<=8;i++)box(i*4,.021,16,2,.01,.1,0xcda470)
 for(let s of [-1,1]){
 
 for(let z of [-9,11,20]){block(14*s,2.75,z,.16,5.5,.16,black);cone(14*s,5.5,z,.32,.16,.45,0xffbd76,6)}
-block(s*22,3,1,8,6,12,0x909897,3);roof(s*22,6,1,9,13)}
-for(let i=-2;i<=2;i++){let x=i*13;block(x,3,29,10,6,9,0x9a9991,3);roof(x,6,29,11,10);for(let a of [-3,0,3])for(let y of [1.55,4.55])box(x+a,y,24.45,1.46,1.52,.08,random()<.57?0xfdb675:0x202e3c,6)}
+}
 for(let i=0;i<56;i++){let x=i<28?pick([-1,1])*(10+random()*6):random()*42-21,z=i<28?random()*23-13:pick([-1,1])*(17+random()*6);if((x>8&&z>-7&&z<12)||abs(z-16)<3||(z>12&&abs(x)<15)||hypot(x+10,z+10)<2)continue
 let h=5+random()*7;solid(x,2,z,.52,4,.52);cone(x,0,z,.33,.14,h*.67,0x382922,4,7);for(let j=0;j<6;j++)cone(x,h*(.23+.103*j),z,h*(.225-.022*j),.06,h*.32,j%2?0x253e37:0x1a342f,9,9)}
 for(let i=0;i<20;i++){let x=pick([-1,1])*(3+random()*5);cone(x,0,6.69,.52,.35,.48+random()*.45,0x345439,2,8);solid(x,.3,6.69,.8,.6,.7)}
@@ -499,18 +494,20 @@ table(-4,0,-8.4,2,1);chair(-4,0,-9.45);block(3,.64,10.5,.12,1.28,.12,wood);box(3
 const defaults={holiday:true,warningLevel:2,touchY:96,joyScale:124,joyGain:100,deadzone:12,floating:false,autoRun:true,rumble:45,preset:1,viewShake:false,assistAim:false,lang:1,level:1,scare:1,sharp:60,quality:0,bright:100,flicker:true,fps:false,minimal:true,fov:73,sens:100,touchSens:100,bob:45,shake:40,speech:92,music:45,ambience:67,sfx:78,volume:70,blood:2,hud:true,touch:matchMedia('(pointer:coarse)').matches,size:54,opacity:78,left:false,bind:'KeyW KeyS KeyA KeyD ShiftLeft KeyC KeyE KeyF KeyP Tab KeyQ KeyR KeyB KeyL KeyV'.split(' ')}
 function read(k){try{return JSON.parse(localStorage.getItem('uc1'+k))}catch{return null}}
 function save(k,v){try{localStorage.setItem('uc1'+k,JSON.stringify(v));return true}catch{return false}}
-let opt={...defaults,bind:defaults.bind.slice(),...read('opt')},medals=read('medals')||[],checkpoint=read('night11b')||legacySave(),mode='menu',panel='',p,e,g,keys={},joy=[0,0],target=null,clock=0,notice=0,caption=0,cam=pt(0,0,0),scale=1,step=1/60,grid=[],held=false
-const inside=a=>abs(a.x)<8&&abs(a.z)<6,stair=(x,z)=>x>0&&x<2&&abs(z)<3,levelAt=(x,y,z)=>stair(x,z)?1.5-z/2:y>1.5?3:0
+let opt={...defaults,bind:defaults.bind.slice(),...read('opt')},medals=read('medals')||[],checkpoint=read('night30')||legacySave(),mode='menu',panel='',p,e,g,keys={},joy=[0,0],target=null,clock=0,notice=0,caption=0,cam=pt(0,0,0),scale=1,step=1/60,grid=[],held=false
+const inside=a=>abs(a.x)<8&&abs(a.z)<6,stairBase=(x,z)=>x>0&&x<2&&abs(z)<3?0:homes.find(a=>a.two&&x>a.x+3&&x<a.x+5&&abs(z-a.z)<3)?.z,stair=(x,z)=>stairBase(x,z)!=null,levelAt=(x,y,z)=>{let c=stairBase(x,z);return c!=null?1.5-(z-c)/2:y>1.5?3:0}
+const bins=new Map(),binKey=(x,z)=>floor(x/4)*256+floor(z/4),address=v=>homes.find(a=>abs(a.x-v.x)<5&&abs(a.z-v.z)<5)
 function overlap(o,x,y,z,r,h){return y+h>o.y-o.h+.005&&y<o.y+o.h-.005&&(max(0,abs(x-o.x)-o.w)**2+max(0,abs(z-o.z)-o.d)**2<r*r)}
 function leaf(o,a=o.a){let r=o.r+a*1.56*(o.swing??(o.x===2||o.x===8||o.x===10.5?-1:1)),x=o.x-.68*cos(o.r),z=o.z+.68*sin(o.r);return {x:x+.68*cos(r),z:z-.68*sin(r),r}}
 function swing(o,a){if(o.a<.005&&abs(o.x)!==2&&o.x!==6&&o.x!==8&&o.x!==10.5&&o.z!==0)o.swing=(a.x-o.x)*sin(o.r)+(a.z-o.z)*cos(o.r)>=0?1:-1}
 function nearDoor(o,x,y,z,r,a=o.a){if(abs(x-o.x)>2.1||abs(z-o.z)>2.1||abs(y+.9-o.y)>1.3||o.hits>=4)return false
 let b=leaf(o,a),u=x-b.x,v=z-b.z;return abs(u*cos(b.r)-v*sin(b.r))<.68+r&&abs(v*cos(b.r)+u*sin(b.r))<r+.045}
-function free(x,y,z,r=.245,skip=false){if(x>50?abs(x-70)>9.6||abs(z)>9.6:abs(x)>31.65||z< -30.65||z>33.65)return false
-for(let o of walls)if(abs(o.x-x)<o.w+r&&abs(o.z-z)<o.d+r&&!(o.y===2.93&&y>2.62)&&overlap(o,x,y+.05,z,r,1.76))return false
+function free(x,y,z,r=.245,skip=false){if(inPen({x,z})&&(!g?.gate||g.t-g.gate<2.4))return false
+if(abs(x)>51.65||abs(z)>51.65)return false
+for(let o of bins.get(binKey(x,z))||walls)if(abs(o.x-x)<o.w+r&&abs(o.z-z)<o.d+r&&!(o.y===2.93&&y>2.62)&&overlap(o,x,y+.05,z,r,1.76))return false
 return skip||!doors.some(o=>nearDoor(o,x,y,z,r))}
 function move(a,dx,dz){for(let i of [0,1]){let x=a.x+(i?0:dx),z=a.z+(i?dz:0),y=levelAt(x,a.y,z)
-if(abs(y-a.y)<.21&&free(x,y+(a.air||0),z)){a.x=x;a.y=y;a.z=z}}}
+if(abs(y-a.y)<.21&&(!a.ride||y===0&&free(x,y,z,.36)&&[-.6,.6].every(d=>free(x+d*sin(a.yaw),y,z-d*cos(a.yaw),.18)))&&free(x,y+(a.air||0),z)){a.x=x;a.y=y;a.z=z}}}
 function ray(a,b,sound=false){
 let n=0,dx=b.x-a.x,dy=b.y-a.y,dz=b.z-a.z
 function hit(x,y,z,u,v,w,X,Y,Z){let lo=0,hi=1
@@ -521,17 +518,39 @@ for(let o of doors){if(o.hits>=4)continue;let q=leaf(o),c=cos(q.r),s=sin(q.r),x=
 if(hit(x*c-z*s,a.y-o.y,x*s+z*c,dx*c-dz*s,dy,dx*s+dz*c,.68,1.15,.042)){if(!sound)return 1;n++}}
 return n}
 function buildGrid(){
+if(grid.length)return
+for(let X=-13;X<=12;X++)for(let Z=-13;Z<=12;Z++)bins.set(X*256+Z,walls.filter(o=>abs(o.x-X*4-2)<o.w+4&&abs(o.z-Z*4-2)<o.d+4))
 grid=[];let cells=new Map()
-for(let x=-31.5;x<=31.5;x+=.5)for(let z=-30.5;z<=33.5;z+=.5)for(let Y of [0,3]){
-if(Y&&(abs(x)>8||abs(z)>6||stair(x,z)))continue
+for(let x=-51.5;x<=51.5;x+=.5)for(let z=-51.5;z<=51.5;z+=.5)for(let Y of [0,3]){
+if(Y&&(stair(x,z)||!inside({x,z})&&!address({x,z})?.two))continue
 let y=levelAt(x,Y,z);if(!free(x,y,z,.26,true))continue
-let a={x,y,z,links:[]};grid.push(a);let key=(x,z,y)=>x+','+z+','+y;cells.set(key(x,z,y),a)
+let a={x,y,z,links:[],near:doors.filter(o=>abs(o.x-x)<2.2&&abs(o.z-z)<2.2)};grid.push(a);let key=(x,z,y)=>x+','+z+','+y;cells.set(key(x,z,y),a)
 for(let [u,v] of [[x-.5,z],[x,z-.5]]){let b=cells.get(key(u,v,levelAt(u,y,v)));if(!b||abs(b.y-y)>.3||!free((x+u)/2,(b.y+y)/2,(z+v)/2,.25,true))continue
 a.links.push(b);b.links.push(a)}}}
 function closest(o){let q=Infinity,a;for(let b of grid){let d=(o.x-b.x)**2+(o.z-b.z)**2+4*(o.y-b.y)**2;if(d<q&&!doors.some(o=>o.a>.87&&nearDoor(o,b.x,b.y,b.z,.25))){q=d;a=b}}return a}
-function path(a,b){let A=closest(a),B=closest(b),todo=[A],prev=new Map([[A,null]]),i=0
-while(i<todo.length){let q=todo[i++];if(q===B){let res=[];while(q!==A){res.push(q);q=prev.get(q)}return res.reverse()}
-for(let t of q.links)if(!prev.has(t)&&!(g.t<g.entry&&inside(t))&&!doors.some(o=>o.a>.87&&nearDoor(o,t.x,t.y,t.z,.25))){prev.set(t,q);todo.push(t)}}return []}
+function path(a,b){
+ const A=closest(a),B=closest(b),open=[],cost=new Map([[A,0]]),prev=new Map(),done=new Set()
+ function push(q,d){
+ let v={q,f:d+abs(q.x-B.x)+abs(q.z-B.z)+abs(q.y-B.y)*1.6},i=open.length
+ while(i>0){let j=(i-1)>>1;if(open[j].f<=v.f)break;open[i]=open[j];i=j}
+ open[i]=v
+ }
+ push(A,0)
+ while(open.length&&done.size<6500){
+ let q=open[0].q,v=open.pop()
+ if(open.length){let i=0;while(2*i+1<open.length){let j=2*i+1;if(open[j+1]?.f<open[j].f)j++;if(open[j].f>=v.f)break;open[i]=open[j];i=j}open[i]=v}
+ if(done.has(q))continue
+ if(q===B){let r=[];while(q!==A){r.push(q);q=prev.get(q)}return r.reverse()}
+ done.add(q)
+ for(let u of q.links){
+ if(done.has(u)||(g.t<g.entry&&inside(u))||u.near.some(o=>o.a>.87&&nearDoor(o,u.x,u.y,u.z,.25)))continue
+ let d=cost.get(q)+.5+(u.near.some(o=>o.lock&&nearDoor(o,u.x,u.y,u.z,.26))?1:0)
+ if((cost.get(u)??Infinity)<=d)continue
+ cost.set(u,d);prev.set(u,q);push(u,d)
+ }
+ }
+ return []
+}
 let rainBed,ac,master,wind,hum,pad,chord,noiseSource,roomFilter,buses={},lastMix=0,callSerial=0
 function mixSound(){
 if(!wind||ac.currentTime-lastMix<.07)return
@@ -581,6 +600,8 @@ if(t<e.turnUntil&&e.heard){e.rot+=wrap(Math.atan2(e.heard.x-e.x,e.heard.z-e.z)-e
 if(t>e.until){e.last=null;e.heard=null}
 if(e.trail.length&&t-e.trail[0].t>22)e.trail.shift()
 let facing=wrap(Math.atan2(p.x-e.x,p.z-e.z)-e.rot),seen=hunt&&vision(p)
+if(e.state==='chase'&&t-e.chase>[14,25,38][g.diff]&&d>4.8){e.retreat=t+[26,14,6][g.diff]+random()*12;e.goalTime=0;e.susp=0;e.last=null;e.heard=null;e.relief=t+65;state('patrol')}
+if(t<e.retreat&&d>3.5&&!e.heard)seen=false
 e.susp=clamp(e.susp+dt*(seen?(d<3?3:1.12)*mind.notice*[1.1,1.26,1.56][g.diff]*(p.low?.62:1):-.33))
 if(hunt&&seen&&e.susp>.18&&e.susp<.97&&e.state!=='chase'){e.rot+=facing*dt*4;state('listen');return}
 if(hunt&&seen&&e.susp>=.97){if(e.state!=='chase'){alarm(false);e.chase=t;g.quietUntil=t+12}state('chase');e.last=pt(p.x,p.y,p.z);e.until=t+mind.linger;e.heard=null}
@@ -598,8 +619,8 @@ if(list.length&&random()<(e.state==='search'?.9:mind.check)){let {h,i}=pick(list
 else{
 if(e.state==='search'&&random()<.46){state('cooldown');e.rest=t+mind.rest;return}
 let best=-Infinity
-for(let n=0;n<52;n++){let a=pick(grid),ds=dist(e,a);if(ds<3)continue
-let utility=(t<e.relief?(inside(a)?-3:3):inside(a)?4:0)+random()*(e.profile===2?6:3)-ds*.085-(e.visits.some(v=>dist(v,a)<3)?6:0)
+for(let n=0;n<52;n++){let a=pick(grid),ds=dist(e,a);if(ds<3||ds>28||inPen(a))continue
+let utility=(t<e.relief?(indoor(a)?-3:3):indoor(a)?4:0)+random()*(e.profile===2?6:3)-ds*.085-(e.visits.some(v=>dist(v,a)<3)?6:0)
 for(let v of e.trail)utility+=max(0,1-(t-v.t)/22)*max(0,5-dist(v,a))*.48
 if(utility>best){e.goal=a;best=utility}}
 if(!e.goal||random()<(e.profile===2?.24:.09))e.goal=pick(grid);e.visits.push(pt(e.goal.x,e.goal.y,e.goal.z));if(e.visits.length>5)e.visits.shift();state('patrol');e.pause=t+random()*mind.rest*.55}
@@ -608,8 +629,8 @@ if(!e.goal)return
 for(let o of doors)if(o.to===1&&o.a<.98&&nearDoor(o,e.x,e.y,e.z,.27,min(o.a+.05,1))){
 let side=(e.x-o.x)*sin(o.r)+(e.z-o.z)*cos(o.r)>=0?1:-1;
 move(e,side*sin(o.r)*dt*1.85,side*cos(o.r)*dt*1.85);e.replan=0;return}
-if(t>=e.replan||e.route.length&&doors.some(o=>o.a>=.93&&nearDoor(o,e.route[0].x,e.route[0].y,e.route[0].z,.265))){e.route=path(e,e.goal);e.replan=t+(seen?.36:1.85)}
-let q=e.route[0];if(seen&&e.state==='chase'&&d<4&&abs(p.y-e.y)<.08&&e.last&&!ray(pt(e.x,e.y+.44,e.z),pt(e.last.x,e.last.y+.44,e.last.z))&&clearWalk(e,e.last))q=e.last;if(!q){if(!seen){e.goalTime=0;return}q=e.last;if(!q)return}
+if(t>=e.replan||e.route.length&&doors.some(o=>o.a>=.93&&nearDoor(o,e.route[0].x,e.route[0].y,e.route[0].z,.25))){e.route=path(e,e.goal);e.replan=t+(seen?.36:1.85)}
+let q=e.route[0];if(seen&&e.state==='chase'&&d<4&&abs(p.y-e.y)<.08&&e.last&&!ray(pt(e.x,e.y+.44,e.z),pt(e.last.x,e.last.y+.44,e.last.z))&&clearWalk(e,e.last))q=e.last;if(!q){if(!seen){e.goalTime=0;e.pause=t+.24;if(!intro&&!e.entered&&t>g.entry+25)e.entered=true;return}q=e.last;if(!q)return}
 let x=q.x-e.x,z=q.z-e.z,l=hypot(x,z);if(l<.075){e.route.shift();return}
 let speed=e.state==='chase'?[3.06,3.72,4.39][g.diff]:hunt?1.63*mind.pace:1.16
 e.velocity=mix(e.velocity||0,speed,dt*(speed>2?5.7:8));speed=min(e.velocity,l/dt);let ahead=e.route[1]||q;e.rot+=wrap(Math.atan2(x+(ahead.x-q.x)*.52,z+(ahead.z-q.z)*.52)-e.rot)*min(1,dt*10)
@@ -617,7 +638,7 @@ for(let o of doors)if(o.a<.98&&nearDoor(o,q.x,q.y,q.z,.32)){
 if(o.lock){if(t>e.bang){g.dust={x:o.x,y:o.y,z:o.z,t:t};e.reach=t+.69;e.bang=t+1.12;o.hits++;tone(105,.64,.55,o,'triangle',33);if(dist(p,o)<4)g.shock=.28;if(o.hits===4)o.lock=false}return}
 e.replan=0;if(o.to!==1){e.reach=t+.57;swing(o,e);o.to=1;tone(243,.55,.12,o,'triangle',110)}return}
 if(seen&&d<1.08)return;let old=pt(e.x,e.y,e.z);move(e,x/l*speed*dt,z/l*speed*dt);let ds=dist(e,old);e.walk+=ds*(speed>2.5?3.44:4.26)
-if(ds<.001){e.stuck+=dt;if(e.stuck>.55){e.replan=0;e.stuck=0;let a=closest(e);move(e,(a.x-e.x)*.3,(a.z-e.z)*.3)}}else e.stuck=0
+if(ds<.001){e.stuck+=dt;e.blocked=(e.blocked||0)+dt;if(e.blocked>2){e.goal=null;e.goalTime=0;e.blocked=0;e.heard=e.last=null;e.susp=0;e.route=[];state('patrol')}if(e.stuck>.55){e.replan=0;e.stuck=0;let a=closest(e);move(e,(a.x-e.x)*.3,(a.z-e.z)*.3)}}else e.stuck=e.blocked=0
 if(e.walk>e.next){tone(85+random()*16,.23,e.profile===0?.11:.26,e,'sine',43);tone(610,.21,.16,e,'noise');e.next=e.walk+pi}
 }
 
@@ -657,7 +678,7 @@ left|Left-handed|Для левшей|Solak
 touch|Touch controls|Сенсорное управление|Dokunmatik kontrol
 bind|Key bindings|Назначение клавиш|Tuş atamaları
 actions|Forward,Back,Left,Right,Sprint,Crouch,Interact,Flashlight,Phone,Inventory,Next item,Use,Hold breath,Lock,Ajar|Вперёд,Назад,Влево,Вправо,Бег,Присесть,Действие,Фонарь,Телефон,Инвентарь,Следующий предмет,Применить,Задержать дыхание,Замок,Приоткрыть|İleri,Geri,Sol,Sağ,Koş,Eğil,Etkileşim,Fener,Telefon,Envanter,Sonraki,Kullan,Nefes tut,Kilitle,Arala
-guide|Survive until 06:00 (24 minutes). After the first call, turn on the kitchen radio and follow the messages. You can also call 911 outdoors after the intrusion. Hide under beds or in wardrobes. Restore the lights downstairs.|Продержитесь до 06:00 (24 минуты). После первого звонка включите кухонное радио и следуйте сообщениям. После вторжения можно вызвать 911 с улицы. Прячьтесь под кроватью или в шкафу. Щиток на первом этаже.|06:00’ya kadar dayan (24 dakika). İlk aramadan sonra mutfak radyosunu aç ve mesajları takip et. Davetsiz misafir gelince dışarıdan 911’i ara. Yatak altına veya dolaba saklan. Elektrik panosu alt katta.
+guide|Survive until 06:00 (24 minutes). After the first call, turn on the kitchen radio and follow the messages. You can also call 911 outdoors after the intrusion. Hide under beds or in wardrobes. Restore power on the outside west wall.|Продержитесь до 06:00 (24 минуты). После первого звонка включите кухонное радио и следуйте сообщениям. После вторжения можно вызвать 911 с улицы. Прячьтесь под кроватью или в шкафу. Щиток снаружи на западной стене.|06:00’ya kadar dayan (24 dakika). İlk aramadan sonra mutfak radyosunu aç ve mesajları takip et. Davetsiz misafir gelince dışarıdan 911’i ara. Yatak altına veya dolaba saklan. Elektrik panosu dışarıda, batı duvarında.
 controls|Mouse or drag to look · LMB use · RMB lock · 1–5 quick slots · Esc pause. Touch left stick to move, drag the other side to look.|Мышь или свайп — обзор · ЛКМ — применить · ПКМ — замок · 1–5 — слоты · Esc — пауза. На телефоне двигайтесь джойстиком, поворачивайте камеру вторым пальцем.|Fare veya kaydırma ile bak · Sol tık kullan · Sağ tık kilit · 1–5 yuvalar · Esc duraklat. Dokunmatikte çubukla yürü ve diğer parmağınla bak.
 intro|FRIDAY NIGHT — 11:47 PM|ПЯТНИЦА — 23:47|CUMA GECESİ — 23:47
 door|Door|Дверь|Kapı
@@ -667,7 +688,6 @@ tv|TV|Телевизор|Televizyon
 cab|Cabinet|Шкафчик|Dolap
 fridge|Fridge|Холодильник|Buzdolabı
 power|Restore power|Вернуть свет|Elektriği aç
-chair|Push chair|Толкнуть стул|Sandalyeyi it
 relay|Garage receiver|Приёмник в гараже|Garajdaki alıcı
 signal1|Tune the kitchen radio after the call.|После звонка включите радио на кухне.|Aramadan sonra mutfak radyosunu aç.
 signalRelay|A voice cuts through. “The receiver on the garage workbench. Switch it on.”|Голос в эфире. «Включи приёмник на верстаке в гараже».|Bir ses duyuldu. “Garajdaki tezgâhta duran alıcıyı aç.”
@@ -718,7 +738,7 @@ story2|The screen shows your room from above. Your neighbours see it too. Their 
 story3|The patrol reached you. Your number was still calling the house.|Вы добрались до патруля. С вашего номера всё ещё звонили домой.|Devriye seni buldu. Numaran hâlâ evi arıyordu.
 story4|One final flash. He dropped his mask and fled. Inside was your photograph.|Последняя вспышка. Он бросил маску и сбежал. Внутри была ваша фотография.|Son bir parlama. Maskesini bırakıp kaçtı. İçinde fotoğrafın vardı.
 collect|Family archive|Семейный архив|Aile arşivi
-author|An original production • Code, procedural art and sound design by OpenAI ChatGPT. Synthetic English speech. The Ferryman is an original character.|Авторская игра • Код, процедурная графика и звук — OpenAI ChatGPT. Синтезированная английская речь. Перевозчик — оригинальный персонаж.|Özgün yapım • Kod, prosedürel sanat ve ses tasarımı OpenAI ChatGPT. Sentetik İngilizce konuşma. Kayıkçı özgün bir karakterdir.
+author|AUTHOR: UNKNOWN|АВТОР: НЕИЗВЕСТНЫЙ|YAPIMCI: BİLİNMİYOR
 voice|What’s your favorite scary movie?~Are you enjoying your night?~Still there?~Don’t hang up.~The night is far from over.~Feeling nervous?~Let’s play a little game.~Did you miss me?~Are you afraid of the dark?~Why so quiet?~Having fun yet?~Sweet dreams.~Still awake?~Enjoying the silence?~Hello again.~What a beautiful night.~Did you forget about me?~There’s still plenty of time.~Don’t worry. The night is young.~The best part hasn’t started yet.|Какой твой любимый фильм ужасов?~Как проходит вечер?~Ты ещё здесь?~Не вешай трубку.~Ночь ещё только начинается.~Нервничаешь?~Давай сыграем в игру.~Скучаешь по мне?~Боишься темноты?~Почему так тихо?~Весело тебе?~Сладких снов.~Ещё не спишь?~Нравится тишина?~И снова здравствуй.~Какая прекрасная ночь.~Уже забыл обо мне?~Времени ещё полно.~Не волнуйся. Ночь только началась.~Самое интересное ещё впереди.|En sevdiğin korku filmi hangisi?~Gecen güzel geçiyor mu?~Hâlâ orada mısın?~Kapatma.~Gece daha bitmedi.~Gergin misin?~Bir oyun oynayalım.~Beni özledin mi?~Karanlıktan korkar mısın?~Neden bu kadar sessizsin?~Eğleniyor musun?~Tatlı rüyalar.~Hâlâ uyanık mısın?~Sessizlik hoşuna gidiyor mu?~Tekrar merhaba.~Ne güzel bir gece.~Beni unuttun mu?~Daha çok vaktimiz var.~Merak etme. Gece daha yeni başladı.~En güzel kısmı henüz başlamadı.`)
 dict(`speech|Voice|Голос|Konuşma
 music|Music|Музыка|Müzik
@@ -800,22 +820,22 @@ opt.level=clamp(opt.level,0,2);p={x:-4.84,y:3,z:3.56,yaw:pi,pitch:-.38,hp:100,st
 e={profile:opt.level===2?1:opt.level===0?pick([0,3]):floor(random()*4),trail:[],rest:0,alert:0,listen:0,scan:0,x:0,y:0,z:7.85,rot:0,state:'idle',hit:0,bang:0,stun:0,pause:0,susp:0,replan:0,goalTime:0,walk:0,next:0,stuck:0,checked:{},visits:[],route:[],hp:opt.level===2?4:3,velocity:0}
 g={t:0,diff:opt.level,entry:[41,34,28][opt.level]+random()*9,holiday:opt.holiday,chime:72+random()*63,sleigh:random()<.88?120+random()*1080:9999,intro:0,blackout:false,marks:[],call:7,calls:0,cap:pick([3,4]),scareAt:485+random()*221,signalStage:0,ring:0,logs:[],texts:[],silent:false,vol:70,batt:100,flash:false,aid:0,event:[61,46,30][opt.level],weather:[0,2,4][opt.level],change:59,shock:0,lightning:0,auto:31,points:0,thrown:[],recent:[],picked:false}
 for(let o of doors)Object.assign(o,{a:0,to:0,lock:false,hits:0,swing:null,repairs:0})
-for(let o of lamps)o.on=true
+for(let o of objs)if(o.type==='bell')o.lastBell=0;for(let o of lamps)o.on=true
 for(let o of objs)if(['cab','tv','tap','micro','radio','curtains'].includes(o.type)){o.on=false;o.slide=0;if(o.pane)o.pane.glass=true}
 for(let s of seats){s.home??=[s.x,s.z];s.x=s.body.x=s.home[0];s.z=s.body.z=s.home[1]}
 loot=[]
 function add(i,x,y,z){loot.push({type:'loot',i,x,y,z})}
-add(9,14.94,.958,-2.47);add(10,14.94,.916,-1.5);if(!g.diff)add(1,14.94,.9,-.53);add(8,-4.29,3.886,5.024)
+add(9,14.94,.958,-2.47);loot.at(-1).stock=3-g.diff;add(10,14.94,.916,-1.5);if(!g.diff)add(1,14.94,.9,-.53)
 for(let z of [-2.65,-1.91,-1.17,-.43].slice(0,g.diff===1?3:4))add(6,14.9,1.54,z)
 add(1,7,3.994,-.68);add(7,-4.65,.608,3.18)
 if(g.diff<2)add(5,-5.48,3.907,5.05)
-if(g.diff<2&&random()<.5){let a=loot.find(b=>b.i===5),b=loot.find(b=>b.i===8);[a.x,a.y,a.z,b.x,b.y,b.z]=[b.x,b.y,b.z,a.x,a.y,a.z]}
+if(g.diff<2&&random()<.5)Object.assign(loot.find(b=>b.i===5),pt(-4.29,3.886,5.024))
 for(let o of objs.filter(a=>a.type==='cab')){
 let i=o.fridge?3:o.x===-6.3&&g.diff===0?4:o.x===-4.3&&g.diff<2?2:0
 if(i)loot.push({type:'loot',i,x:o.x,y:o.fridge?.72:.56,z:o.z+.185,cab:objs.indexOf(o)})}
 if(data?.legacy)restoreOld(data.legacy);else if(data){let d=JSON.parse(JSON.stringify(data));p=d.p;e=d.e;g=d.g;loot=d.loot;d.objs.forEach((v,i)=>{let o=objs[i];Object.assign(o,v);o.slide=+!!o.on;if(o.pane)o.pane.glass=!o.on;if(o.body){o.body.x=o.x;o.body.z=o.z}})}
-buildGrid();clock=0;caption=0;notice=0;target=null;$('sub').textContent='';$('slit').className=p.hide?hideouts[p.hide-1].type:'';mode='play';resume();msg(data?'continue':'intro',4.6);if(!data||data?.legacy)writeSave()}
-function writeSave(){let d={p,e:{...e,goal:e.goal&&pt(e.goal.x,e.goal.y,e.goal.z),route:[],replan:0},g,loot,objs:objs.map(({a,to,lock,hits,on,x,z,swing,repairs})=>({a,to,lock,hits,on,x,z,swing,repairs}))};checkpoint=JSON.parse(JSON.stringify(d));return save('night11b',checkpoint)}
+buildGrid();clock=0;caption=0;notice=0;target=null;$('sub').textContent='';$('slit').className=p.hide?hideouts[p.hide-1].type:'';mode='play';resume();msg(data?'continue':!read('guided')?(opt.touch?'finger30':'guide30'):'intro',5);save('guided',true);if(!data||data?.legacy)writeSave()}
+function writeSave(){let d={p,e:{...e,goal:e.goal&&pt(e.goal.x,e.goal.y,e.goal.z),route:[],replan:0},g,loot,objs:objs.map(({a,to,lock,hits,on,x,z,swing,repairs})=>({a,to,lock,hits,on,x,z,swing,repairs}))};checkpoint=JSON.parse(JSON.stringify(d));return save('night30',checkpoint)}
 
 let voiceNode
 function speak(n){
@@ -844,7 +864,7 @@ else{g.texts.unshift('sms'+floor(random()*5));msg(g.texts[0])}
 if(panel==='phone')resume()}
 function outdoor(t){
 if(!ac||t<g.silence)return
-let out=!inside(p)&&!(p.x>10.5&&p.x<15.5&&p.z>-5&&p.z<4),wet=g.weather>=2&&g.weather<=4
+let out=!indoor(p),wet=g.weather>=2&&g.weather<=4
 if(t>(g.rustle||0)){
 g.rustle=t+4+random()*10
 let q=pt(p.x>0?13:-12,1.9,p.z+random()*6-3)
@@ -857,8 +877,8 @@ if(wet&&t>(g.drop||0)){g.drop=t+.41+random()*1.76;let q=pt(p.x+3*sin(t),1,p.z+3*
 }
 function stepFX(run){
 let x=p.x,z=p.z,rug=abs(abs(x)-5)<1.68&&abs(z-3.43)<1.04,stairs=stair(x,z),porch=abs(x)<2.55&&z>=6&&z<8.6
-let hard=(z>=10.9&&z<13)||x>10&&z<11&&z>-5||abs(x)<1&&abs(z)>6
-if(winter()&&!indoor(p)&&!hard&&!porch&&abs(z-16)>3&&abs(z+19)>3){tone(2280,.18,.16,null,'noise');tone(670,.29,.11,null,'noise',0,.041);return}let type=stairs?0:porch?1:inside(p)?rug?2:x>6&&z<0?3:4:z>13&&z<19?5:hard?6:g.weather>=2&&g.weather<5?7:8
+let hard=abs(abs(x)-33)<2||abs(z-42)<2||abs(z+30)<2||(z>=10.9&&z<13)||x>10&&x<16&&z<11&&z>-5||abs(x)<1&&abs(z)>6&&z<11
+if(winter()&&!indoor(p)&&!hard&&!porch&&abs(z-16)>3&&abs(z+19)>3){tone(2280,.18,.16,null,'noise');tone(670,.29,.11,null,'noise',0,.041);return}let type=stairs?0:porch?1:indoor(p)?rug?2:x>6&&z<0?3:4:z>13&&z<19?5:hard?6:g.weather>=2&&g.weather<5?7:8
 let f=[220,360,190,1000,350,1360,830,530,1680][type]*(.83+random()*.28),v=(p.low?.28:run?1.06:.74)*(.87+random()*.24)
 tone(f,.18,.21*v,null,'noise');tone(f*.41,.15,.15*v,null,'noise',0,.047)
 if(type<5&&type!==2)tone(93+random()*23,.146,.047*v,null,'sine',42)
@@ -910,9 +930,9 @@ if(a.type==='ward'&&c.z<o.z)return true
 }
 if(a.type==='door'){let t=pt(mix(c.x,o.x,.68),mix(c.y,o.y,.68),mix(c.z,o.z,.68));if(ray(c,t))return true}
 return false}
-function aim(){
+function aim(){if(p.ride)return {type:'dismount'}
 let f=forward(),score=9,res=null
-for(let a of [...objs,...loot]){if(a.gone||a.cab!=null&&!objs[a.cab].on)continue
+for(let a of [...objs,...loot,...wheels()]){if(a.owner||a.type==="chair"||a.gone||a.cab!=null&&!objs[a.cab].on)continue
 let o=a.type==='door'?{...a,...leaf(a)}:a,d=dist(cam,o);if(d>(a.reach||2.37))continue
 let v=((o.x-cam.x)*f.x+(o.y-cam.y)*f.y+(o.z-cam.z)*f.z)/d,err=d*(1-v)
 if(v<(a.type==='loot'?.94:.74)||err+(a.type==='loot'?-.09:.01*d)>=score)continue
@@ -928,7 +948,7 @@ let o=target;if(!o)return
 if(g.blackout&&powered.includes(o.type))return msg('outage')
 g.hand=g.t+.48;tone(218,.14,.08)
 switch(o.type){
-case 'panelCode':if(!online)keypad();break;case 'liftOut':lift(p,'',online?players:[p]);break;case 'evac':if(g.savedByPolice)finish(3);else msg('evacWait');break;case 'loot':if(o.i===9&&p.bag.includes(9))return;o.gone=true;if(!p.bag.includes(o.i))p.bag.push(o.i);p.counts??={};p.counts[o.i]=(p.counts[o.i]||0)+1;p.slot=p.bag.indexOf(o.i);if(o.i===9)p.cell=o.dropped?(o.stock||0):3;if(o.i===10&&!o.dropped&&g.diff===0)p.counts[10]++;if(!o.dropped)g.points+=[6,8].includes(o.i)?50:10;msg(item(o.i));if(o.i===8)unlock('collect');if(g.points>=165)unlock('explorer');break
+case 'bell':if(g.t>(o.lastBell||0)){tone(724,.72,.17,o);tone(540,1,.16,o,'sine',532,.38);pulse(o,13);o.lastBell=g.t+2}break;case 'ride':case 'dismount':mount(p,o);break;case 'panelCode':if(!online)keypad();break;case 'evac':if(g.savedByPolice)finish(3);else msg('evacWait');break;case 'loot':if(o.i===9&&p.bag.includes(9))return;o.gone=true;if(!p.bag.includes(o.i))p.bag.push(o.i);p.counts??={};p.counts[o.i]=(p.counts[o.i]||0)+1;p.slot=p.bag.indexOf(o.i);if(o.i===9)p.cell=o.dropped?(o.stock||0):(o.stock??3);if(o.i===10&&!o.dropped&&g.diff===0)p.counts[10]++;if(!o.dropped)g.points+=[6,8].includes(o.i)?50:10;msg(item(o.i));if(g.points>=165)unlock('explorer');break
 case 'door':if(o.hits>=4)return mend(o);if(n===1){if(o.a<.04){tone(o.lock?839:392,.14,.087,o,'triangle',87);o.lock=!o.lock;o.to=0;msg(o.lock?'locked':'unlock')}else msg('close');return}
 if(o.lock)return msg('locked');tone(665+random()*146,.128,.078,o,'triangle',180);swing(o,p);o.to=n===2?.28:o.to>.5?0:1;tone(183,.45,.11,o,'triangle',71);pulse(p,7);break
 case 'bed':case 'ward':p.hide=hideouts.indexOf(o)+1;p.low=true;p.yaw=o.type==='bed'?Math.atan2(p.x-o.x,o.z-p.z):pi;p.pitch=0;$('slit').className=o.type;g.flash=false;break
@@ -937,13 +957,13 @@ case 'radio':case 'micro':case 'tap':case 'light':case 'cab':case 'tv':o.on=!o.o
 if(o.type==='tv'&&o.y>3&&o.on&&g.signalStage===2)finish(2);break
 case 'switch':lamps[o.id].on=!lamps[o.id].on;if(!lit(p)&&!g.flash)unlock('darkness');break
 case 'power':resetBox();break
-case 'chair':{let x=o.x+.32*sin(p.yaw),z=o.z-.32*cos(p.yaw);o.body.x=999;if(free(x,o.y-.55,z,.39)){o.x=x;o.z=z}o.body.x=o.x;o.body.z=o.z;buildGrid();pulse(p,9);break}
+
 case 'relay':if(g.signalStage===1){g.signalStage=2;g.texts.unshift('signal2');msg('signal2',6);tone(395,.55,.06,o,'triangle',86)}else msg(g.signalStage===2?'signal2':'signal1',5);break}}
 function use(){g.hand=g.t+.48;
 let i=p.bag[p.slot];if(i==null)return
 if(i===9||i===10)return discharge(i===10);if(i===8)return page(item(i),()=>'<p>'+T('photo')+'</p><small>'+word('desc',i)+'</small>',resume)
 if(i===6&&e.gone)return;if(i===6){g.lightning=.26;tone(1500,.53,.54,null,'noise');let f=forward(),h=pt(e.x,e.y+1.48,e.z)
-if(g.t>=g.entry&&g.t>e.stun&&dist(cam,h)<7&&!ray(cam,h)&&((h.x-cam.x)*f.x+(h.z-cam.z)*f.z)>dist(cam,h)*.64){e.stun=g.t+[6.2,4.8,3.45][g.diff];e.susp=0;if(--e.hp<=0)finish(4)}}
+if(!e.gone&&g.t>=g.entry&&g.t>e.stun&&dist(cam,h)<7&&!ray(cam,h)&&((h.x-cam.x)*f.x+(h.z-cam.z)*f.z)>dist(cam,h)*.64){e.stun=g.t+[6.2,4.8,3.45][g.diff];e.susp=0;if(--e.hp<=0)finish(4)}}
 else if(i===7)g.thrown.push({...cam,v:2,dx:sin(p.yaw)*5,dz:-cos(p.yaw)*5,floor:p.y})
 else if(i===1||i===2)p.hp=min(100,p.hp+(i===1?55:25))
 else if(i===5)g.batt=min(100,g.batt+70)
@@ -952,10 +972,11 @@ if(!--p.counts[i]){p.bag.splice(p.slot,1);p.slot=0}}
 function update(dt){
 g.t+=dt;g.holiday=opt.holiday;let t=g.t,k=i=>!!keys[opt.bind[i]],x=+k(3)-k(2)+joy[0],z=+k(0)-k(1)-joy[1],l=hypot(x,z),run=k(4)&&p.st>1&&!p.low&&l>.1&&!p.hide
 let speed=(run?4.6:p.low?1.16:2.51)/max(1,l)*(p.hp<25?.82:1),drag=l>.05?.31:.5
+if(p.ride){speed=8.15/max(1,l);drag=min(1,dt*(l?3:7));run=false;p.low=false}
 p.vx=mix(p.vx||0,(cos(p.yaw)*x+sin(p.yaw)*z)*speed,drag);p.vz=mix(p.vz||0,(sin(p.yaw)*x-cos(p.yaw)*z)*speed,drag)
-if(p.hide||panel){p.vx=p.vz=0}
+if(p.ride&&p.bob>pi)p.bob=0;if(p.hide||panel){p.vx=p.vz=0}
 if(hypot(p.vx,p.vz)>.03){let oldX=p.x,oldZ=p.z;move(p,p.vx*dt,p.vz*dt)
-p.phase=(p.phase||0)+hypot(p.x-oldX,p.z-oldZ)*4.38;p.bob+=hypot(p.x-oldX,p.z-oldZ)*4;if(p.bob>pi&&!p.air){p.bob-=pi;stepFX(run);pulse(p,run?14:p.low?1.75:7)}}
+p.phase=(p.phase||0)+hypot(p.x-oldX,p.z-oldZ)*4.38;p.bob+=hypot(p.x-oldX,p.z-oldZ)*4;if(p.bob>pi&&!p.air&&!p.ride){p.bob-=pi;stepFX(run);pulse(p,run?14:p.low?1.75:7)}}
 p.gait=mix(p.gait||0,clamp(hypot(p.vx,p.vz)/2),dt*10);p.sprint=mix(p.sprint||0,run?1:0,dt*8);p.st=clamp(p.st+dt*(run?-10:6),0,100)
 let hold=p.hide&&k(12)&&p.breath>1;p.breath=clamp(p.breath+dt*(hold?-9:4),0,100)
 g.batt=max(0,g.batt-dt*(g.flash?.68:panel==='phone'?.22:.017));if(!g.batt){g.flash=false;if(g.ring)answer(false);if(panel==='phone'){resume();msg('empty')}}
@@ -1009,6 +1030,7 @@ let equip=p.bag[p.slot]===9&&!phone
 p.liftTool=mix(p.liftTool||0,equip?1:0,min(1,dt*6))
 if(lead&&equip){up+=.081*p.liftTool-.09*(1-p.liftTool)+.048*clamp(1-(g.t-(p.fireAt??-1))/.2)-.109*sin(pi*clamp((g.t-(p.reloadAt??-1))/.57));if(aiming)side*=.57}
 let depth=-.417-.076*r+.044*j*wave+.099*pull
+if(p.ride&&!phone){side=j*.24;up=-.27;depth=-.52;if(j===1){group(0,up,depth);box(0,0,0,.59,.036,.04,black,13);box(0,-.15,0,.034,.32,.04,0x8da4ac,13)}}
 group(side,up,depth,0)
 let tan=0xc18460,wrist=[j*.044,-.067,.073]
 joint([j*.112,-.192,.226],wrist,.071,.046,0x3b4853,12,9)
@@ -1111,7 +1133,7 @@ for(let i=0;i<3;i++)box(s*(.049+i*.021),1.654+i*.009,.238-i*.013,.008,.059,.013,
 group(0,0,0)}
 
 function dynamic(t,menu){
-details(t,menu);if(!menu)stains()
+details(t,menu);if(!menu){stains();cycles();tracks()}
 for(let h of hideouts)if(h.type==='ward'&&dist(h,cam)<(low?8:20)){
 let s=p?.hide&&hideouts[p.hide-1]===h?1:0,open=s?.075+.54*sin(pi*(p.hideMix||0)):0
 for(let j of [-1,1]){
@@ -1119,7 +1141,7 @@ let x=h.x+j*(.4+open),z=h.z-.013
 box(x,h.y-.1,z,.771,2.18,.063,wood,4);box(x-.307*j,h.y-.1,z+.067,.038,.25,.042,gold)
 for(let i=0;i<6;i++)box(x,h.y+.44+i*.056,z+.042,.552,.021,.033,dark)}}
 
-for(let o of doors){let q=leaf(o);group(q.x,o.y,q.z,q.r)
+for(let o of doors){if(dist(cam,o)>(low?25:46))continue;let q=leaf(o);group(q.x,o.y,q.z,q.r)
 if(o.hits<4){box(0,.04,0,1.35,2.29,.075,0x875239,4)
 for(let s of [-1,1]){for(let y of [-.57,.51]){box(0,y,s*.042,1.08,.9,.028,0x613c30,4);box(0,y,s*.061,.94,.77,.029,0x956248,4)}
 box(.5,-.06,.105*s,.2,.04,.069,o.lock?red:gold,0,0,-sin(o.a*pi)*.5)
@@ -1140,9 +1162,9 @@ box(w-.103,0,.093,.045,o.fridge?.63:.26,.057,gold,13)
 if(o.fridge){box(.27,.36,.065,.27,.219,.034,black);box(.27,.395,.084,.194,.032,.01,0x95cfc4,6)}
 if(o.x===-3.3){box(w*.5,0,.055,w*.79,.437,.066,black);box(w*.5,.279,.111,.62,.05,.036,white)}
 group(0,0,0)}
-for(let o of seats){group(o.x,o.y,o.z,o.r);box(0,0,0,.52,.1,.52,wood,1);box(0,.26,.24,.52,.54,.06,dark,4);for(let s of [-1,1])for(let a of [-1,1])box(.21*s,-.28,.21*a,.05,.55,.05,dark);group(0,0,0)}
-for(let a of tvs)if(a.on)box(a.x+.082*sin(a.r),a.y,a.z,1.84,1,.015,0x98c6ef,7,a.r)
-for(let a of lamps)cone(a.x,a.y,a.z,.081,.072,.12,a.on?0xffde94:0x474039,a.on?6:0)
+for(let o of seats){if(dist(cam,o)>18)continue;group(o.x,o.y,o.z,o.r);box(0,0,0,.52,.1,.52,wood,1);box(0,.26,.24,.52,.54,.06,dark,4);for(let s of [-1,1])for(let a of [-1,1])box(.21*s,-.28,.21*a,.05,.55,.05,dark);group(0,0,0)}
+for(let a of tvs)if(a.on&&dist(a,cam)<19)box(a.x+.082*sin(a.r),a.y,a.z+.063*cos(a.r),1.84,1,.015,0x98c6ef,7,a.r)
+for(let a of lamps)if(dist(a,cam)<16)cone(a.x,a.y,a.z,.081,.072,.12,a.on?0xffde94:0x474039,a.on?6:0)
 if(menu||!g?.picked){box(-4.91,3.868,5.13,.17,.03,.3,black);box(-4.91,3.886,5.13,.14,.01,.26,!menu&&g?.ring?0x95ebff:blue,6)}
 if(!menu){for(let a of loot){if(a.gone||a.cab!=null&&!objs[a.cab].on)continue
 model(a.i,a.x,a.y,a.z)
@@ -1169,18 +1191,18 @@ p.hideMix=mix(p.hideMix||0,p.hide?1:0,min(1,dt*8));if(p.hideMix<.005&&!p.hide)p.
 p.height=mix(p.height,p.hide&&hideouts[p.hide-1].type==='bed'?.28:p.low?.91:1.62,min(1,dt*9))
 cam=pt(p.x,p.y+p.height+(p.air||0)+motion*(sin(p.bob*2)+.34*sin(t*2)),p.z);if(p.hide||p.leave){let h=hideouts[(p.hide||p.leave)-1];if(h.type==='bed'){let f=clamp((.35-p.height)*18);cam.x=mix(p.x,h.x,f);cam.z=mix(p.z,h.z,f)}else{cam.x=mix(p.x,h.x,p.hideMix);cam.z=mix(p.z,h.z-.62,p.hideMix);cam.y=mix(cam.y,h.y,p.hideMix)}}
 yaw=p.yaw+shake*sin(t*71);pitch=p.pitch+shake*cos(t*43)
-if(mode==='dead'&&!(p.titan&&g.t-p.titan<3)){let v=min(1,(clock-g.ended)/2.4);yaw=Math.atan2(e.x-p.x,p.z-e.z)+sin(v*6)*.07*(g.variant-1);pitch=(g.variant%2?.35:-.19)*v;cam.y=max(p.y+.18,cam.y-v*v*1.18);F-=v*[14,21,5,11][g.variant];cv.style.filter='blur('+(v*v*3)+'px)'}
+if(mode==='dead'){let v=min(1,(clock-g.ended)/2.4);yaw=Math.atan2(e.x-p.x,p.z-e.z)+sin(v*6)*.07*(g.variant-1);pitch=(g.variant%2?.35:-.19)*v;cam.y=max(p.y+.18,cam.y-v*v*1.18);F-=v*[14,21,5,11][g.variant];cv.style.filter='blur('+(v*v*3)+'px)'}
 sky=.94+(opt.flicker?g.lightning*5:0);flash=g.flash?4.4:panel==='phone'?.6:0}
 switchProgram(low||(!menu&&(opt.quality===2||!opt.quality&&scale<.9)))
 dynamic(t,menu);if(!menu)body(t,dt)
-let list=lamps.filter(o=>o.on).sort((a,b)=>dist(cam,a)-dist(cam,b)).map(l=>[l.x,l.y,l.z,l.table?2.28:3.64])
-cabin(t,menu,list);if(!menu&&!g.blackout&&cam.x>10)list.unshift([14.23,1.88,-1.44,2.36]);if(menu)list=[[-1.24,1.95,6.56,2.4],[1.24,1.95,6.56,2.4],[0,2.14,7.64,6],[-5,2.1,7,3],[5,2.3,7,3],[11,2,10,4],[14,5,11,7],[-3,1,10,2],...list]
+let list=lamps.filter(o=>o.on&&dist(o,cam)<14).sort((a,b)=>dist(cam,a)-dist(cam,b)).map(l=>[l.x,l.y,l.z,l.table?2.28:3.64])
+cabin(t,menu,list);if(!menu&&!g.blackout&&cam.x>10&&cam.x<18&&abs(cam.z)<7)list.unshift([14.23,1.88,-1.44,2.36]);if(menu)list=[[-1.24,1.95,6.56,2.4],[1.24,1.95,6.56,2.4],[0,2.14,7.64,6],[-5,2.1,7,3],[5,2.3,7,3],[11,2,10,4],[14,5,11,7],[-3,1,10,2],...list]
 else{if(!g.intro&&g.t<g.entry)for(let a of list)a[3]*=clamp((g.entry-6-g.t)/1.25);if(g.t<g.flicker&&opt.flicker&&sin(t*41)>.22)list=[];if(panel==='phone'||g.glow>g.t||g.ring)list.unshift([p.x,p.y+1,p.z,-.67]);for(let a of tvs)if(a.on)list.unshift([a.x,a.y,a.z,-1.7-.4*sin(t*43)])}
 if(!menu){let dawn=clamp((g.t-1130)/310);sky=sky*[1.13,.93,.63][g.diff]+dawn*1.86;for(let a of list)a[3]*=[1,.82,.54][g.diff]+dawn*.11}
 if(!menu&&!g.blackout&&objs.some(a=>a.fridge&&a.on)&&cam.x<0&&cam.y<3)list.unshift([-7.21,1.4,-4.29,-1.9]);if(low)list.length=min(4,list.length)
 gl.uniform1f(U('windAmt'),menu?.4+1.1*atmos:g.gust>g.t?3:g.diff===2?2.07:1)
 gl.uniform1f(U('detail'),low?0:1);gl.uniform1f(U('bright'),opt.bright/100)
-gl.uniform1f(U('snowCover'),winter()?1:0);gl.uniform1f(U('patrolLight'),!menu&&opt.flicker&&g.unit&&abs(g.t-g.unit.eta)<5?1:0)
+gl.uniform1f(U('snowCover'),winter()?1:0);gl.uniform1f(U('carPos'),menu?-90:carX(g.unit,g.t));gl.uniform1f(U('patrolLight'),!menu&&opt.flicker&&g.unit&&g.t>=g.unit.eta-7?1:0)
 gl.uniform1f(U('wet'),menu||g.weather>=2&&g.weather<=4?1:0)
 gl.uniform3f(U('stalker'),menu?-3:e.x,menu?0:e.y,menu?8:e.z)
 gl.clearColor(.041*sky,.084*sky,.141*sky,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT)
@@ -1197,13 +1219,13 @@ function press(i){audio();tone(265,.085,.032,null,'sine',140);buttons[i]?.()}
 function release(){clearHands();if(p)p.vx=p.vz=0;pointers={};keys={};joy=[0,0];held=false;if(document.pointerLockElement)document.exitPointerLock()}
 function show(name,fn,style='panel'){panel=name;ui.setAttribute('data-screen',name);release();buttons=[];ui.className=style;ui.innerHTML=fn();$('hud').hidden=true;$('touch').innerHTML=''}
 function main(){callSerial++;voiceNode?.stop();voiceNode=null;mode='menu';$('slit').className='';
-show('main',()=>'<div class="cover"><div class="eyebrow">'+waveform()+' 23:47 &nbsp; / &nbsp; '+T('friday')+'</div><h1>UNKNOWN<br><span>CALLER</span></h1><h3>THE NIGHT HE CAME</h3><nav>'+btn('new',difficulty)+btn('continue',()=>reset(checkpoint),!checkpoint)+btn('settings',settings)+btn('help',help)+btn('awards',awards)+btn('statistics',statistics)+btn('extras',extras)+btn('credits',()=>page('credits',()=>'<p>'+T('author')+'</p>'))+'</nav><div class="meta"><span><b>VERSION 2.2</b>　 /　 CHRISTMAS NIGHTMARE · LIMITED HOLIDAY EDITION</span><span>EN　 RU　 TR</span></div></div>','')}
+show('main',()=>'<button class="expandGame" onclick="fullscreen()" aria-label="'+T('wide')+'">⛶</button><div class="cover"><div class="edition">THE FROZEN NIGHTMARE</div><h1>UNKNOWN<br><span>CALLER</span></h1><h3>THE NIGHT HE CAME</h3><nav>'+btn('solo',difficulty)+btn('settings',settings)+btn('extras',extras)+'</nav><div class="edition foot">VERSION 3.0</div></div>','')}
 function back(){mode==='menu'?main():pause()}
 function page(k,content,prev=back){show(k,()=>'<section><h2>'+T(k)+'</h2>'+content()+btn('‹ '+T('back'),prev)+'</section>')}
-function difficulty(){if(!confirm(T('warning')))return;let origin=mode;mode='menu';previewLevel=min(2,opt.level);show('level',()=>'<section class="choose"><small>23:47　 /　 THE NIGHT HE CAME</small><h2>'+T('level')+'</h2>'+T('diff').split(',').map((v,i)=>btn('<em>0'+(i+1)+'</em> '+v+' <i>'+'┃'.repeat(i+1)+'</i>',()=>selectTier(i)).replace('<button ','<button class="tier" onfocus="selectTier('+i+')" onmouseenter="selectTier('+i+')" ')).join('')+'<p id="brief"></p><div class="row">'+btn('go',()=>{opt.level=previewLevel;save('opt',opt);reset()})+btn('back',()=>{mode=origin;back()})+'</div></section>','');selectTier(previewLevel)}
+function difficulty(){if(!confirm(T('warning')))return;let origin=mode;mode='menu';previewLevel=min(2,opt.level);show('level',()=>'<section class="choose"><small>THE FROZEN NIGHTMARE</small><h2>'+T('level')+'</h2>'+T('diff').split(',').map((v,i)=>btn('<em>0'+(i+1)+'</em> '+v+' <i>'+'┃'.repeat(i+1)+'</i>',()=>selectTier(i)).replace('<button ','<button class="tier" onfocus="selectTier('+i+')" onmouseenter="selectTier('+i+')" ')).join('')+'<p id="brief"></p><div class="row">'+(checkpoint?btn('continue',()=>reset(checkpoint)):'')+btn('go',()=>{opt.level=previewLevel;save('opt',opt);reset()})+btn('back',()=>{mode=origin;back()})+'</div></section>','');selectTier(previewLevel)}
 function selectTier(i){previewLevel=i;document.querySelectorAll('.tier').forEach((b,j)=>b.classList.toggle('selected',j===i));$('brief').textContent=T('tier'+i)}
-function awards(){page('awards',()=>['first','unknownVoice','darkness','silentWin','explorer','flawless','finalCall','againWin','collect','end1','end2','end3','end4'].concat(winterKeys).map(k=>'<p>'+(winterKeys.includes(k)?'❄ ':'')+(medals.includes(k)?'◆ ':'◇ ')+T(k)+'</p>').join(''))}
-function extras(){page('extras',()=>'<small>23:47　 /　 01—20</small>'+Array.from({length:20},(_,i)=>btn('▷ '+T('voice').split('~')[i],()=>{voiceNode?.stop();speak(i)})).join(''))}
+function awards(){page('awards',()=>['first','unknownVoice','darkness','silentWin','explorer','flawless','finalCall','againWin','end1','end2','end3','end4'].concat(winterKeys).map(k=>'<p>'+(winterKeys.includes(k)?'❄ ':'')+(medals.includes(k)?'◆ ':'◇ ')+T(k)+'</p>').join(''))}
+function extras(){page('extras',()=>btn('help',help)+btn('awards',awards)+btn('statistics',statistics)+btn('credits',()=>page('credits',()=>'<p>'+T('author')+'</p>',extras))+'<details><summary>'+T('log')+'</summary>'+Array.from({length:20},(_,i)=>btn('▷ '+T('voice').split('~')[i],()=>{voiceNode?.stop();speak(i)})).join('')+'</details>')}
 function help(){page('help',()=>'<p>'+T('guide')+'</p><p>'+T('controls')+'</p><p>'+T('touchGuide')+' · '+T('jump')+' — Space'+'</p><p>'+T('actions').split(',').map((v,i)=>'<b>'+key(i)+'</b> '+v).join(' · ')+'</p>')}
 function setting(k,v){if(k==='fps'&&!v)$('fps').textContent='';opt[k]=v;save('opt',opt);resize();if(master)master.gain.value=opt.volume/100;if(k==='lang')settings()}
 let remap=-1
@@ -1222,7 +1244,7 @@ if(!g.batt)return msg('empty')
 g.picked=true
 if(g.locked&&!g.ring){show('phone',()=>'<section id="phone"><div class="locktime" id="locktime">'+time()+'</div><p style="text-align:center">'+T('friday')+'</p>'+btn('unlockPhone',()=>{g.locked=false;phone()})+btn('close',resume)+'</section>','mobile');return}
 show('phone',()=>'<section id="phone"><button class="xphone" onclick="resume()" aria-label="'+T('close')+'">×</button><small id="phoneclock">'+phoneclock()+'</small><h2>'+T(g.ring?'unknown':'phone')+'</h2>'+(g.ring?'<div class="incoming">'+waveform()+'<br>'+T('ring')+'</div><div class="callBtns">'+btn('☎ '+T('answer'),()=>answer(true))+btn('× '+T('decline'),()=>answer(false))+'</div>':'')+
-btn('911 · '+T('sos'),()=>{if(!p.service||indoor(p)){g.noSignal=clock+3;return}if(online)send('sos');else callHelp(p)})+btn('◉ '+T('mute')+(g.silent?' ✓':''),()=>{g.silent=!g.silent;phone()})+'<label>♫ <input type=range value='+g.vol+' oninput="g.vol=+this.value"></label>'+btn('☼ '+word('actions',7)+(g.flash?' ✓':''),()=>{g.flash=!g.flash;phone()})+
+btn('911 · '+T('sos'),()=>{if(!p.service||indoor(p)){g.noSignal=clock+3;return}if(online)send('sos');else callHelp(p)})+btn('atlas',atlas)+btn('◉ '+T('mute')+(g.silent?' ✓':''),()=>{g.silent=!g.silent;phone()})+'<label>♫ <input type=range value='+g.vol+' oninput="g.vol=+this.value"></label>'+btn('☼ '+word('actions',7)+(g.flash?' ✓':''),()=>{g.flash=!g.flash;phone()})+
 '<details><summary>'+T('texts')+' · '+g.texts.length+'</summary>'+g.texts.map(k=>'<p>'+T(k)+'</p>').join('')+'</details><br><details><summary>'+T('log')+' · '+g.logs.length+'</summary>'+g.logs.map(([t,a])=>'<p>'+t+' '+(a?'✓':'×')+' '+T('unknown')+'</p>').join('')+'</details><br>'+btn('lockPhone',()=>{g.locked=true;phone()})+btn('close',resume)+'</section>','mobile')}
 function phoneclock(){return time()+'　 '+(p.service?'▂▄▆':T('noService'))+'　 '+Math.ceil(g.batt)+'%'}
 let lastStats='',icons=['','✚','▤','♧','▦','▰','☼','♢','▧','◈','▣']
@@ -1231,7 +1253,7 @@ page('bag',()=>{let i=p.bag[p.slot]
 return '<small>'+p.bag.length+' / 12　　 +'+g.points+'</small>'+(i==null?'<p>'+T('nothing')+'</p>':'<div class="baggrid">'+p.bag.map((a,j)=>btn('<b>'+icons[a]+'</b>'+item(a)+' ×'+p.counts[a],()=>{p.slot=j;bag()}).replace('<button ',j===p.slot?'<button class="active" ':'<button ')).join('')+'</div><p><b>'+item(i)+'</b>　'+word('rarity',i===8?2:[5,6,7].includes(i)?1:0)+'<br>'+word('desc',i)+'</p><div class="row">'+btn('inspect',inspectItem)+btn('choose',resume)+btn('use',()=>{resume();use()})+btn('discard',()=>{let a={type:'loot',i,x:p.x,z:p.z,y:p.y+.16,dropped:true,stock:p.cell};let k=loot.findIndex(b=>b.gone&&b.dropped);if(k<0)loot.push(a);else loot[k]=a;if(!--p.counts[i])p.bag.splice(p.slot,1);p.slot=0;resume()},!!p.hide||i===9&&online)+'</div>')},resume)}
 function finish(n){totals.best=max(totals.best,g.points);tally(n?'victories':'defeats');if(n){seasonWin();if(!g.wounded)unlock('flawless');if(g.silent)unlock('silentWin');if(n===3)unlock('finalCall')}release();mode=n?'end':'dead';g.ended=clock;g.variant=floor(random()*4);$('slit').className='';$('hud').hidden=true;$('touch').innerHTML='';ui.innerHTML='';panel='end'
 if(!n){if(totals.defeats>1){$('skip').textContent=T('skip');$('skip').hidden=false;$('skip').onclick=()=>ending(0)}tone(103,2.5,.39,null,'triangle',25);return}unlock('end'+n);ending(n)}
-function ending(n){cv.style.filter='';$('skip').hidden=true;mode='end';show('end',()=>'<section class="outcome end'+n+'"><small>'+time()+'　 /　 +'+g.points+'</small><h2>'+(!n&&p.titan&&g.t-p.titan<3?T('titanFail'):T('end'+n))+'</h2><p>'+(!n&&p.titan&&g.t-p.titan<3?'PROJECT · MECHA TITAN':T('story'+n))+'</p><div class="report">'+T('report').split(',').map((a,i)=>'<div>'+a+'<b>'+[floor(g.t/60)+':'+String(floor(g.t%60)).padStart(2,'0'),g.calls,max(0,Math.ceil(p.hp))+'%'][i]+'</b></div>').join('')+'</div>'+(!n?btn('again',()=>reset(checkpoint)):'')+btn('restart',()=>reset())+btn('menu',main)+'</section>')}
+function ending(n){cv.style.filter='';$('skip').hidden=true;mode='end';show('end',()=>'<section class="outcome end'+n+'"><small>'+time()+'　 ·　 +'+g.points+'</small><h2>'+(T('end'+n))+'</h2><p>'+(T('story'+n))+'</p><div class="report">'+T('report').split(',').map((a,i)=>'<div>'+a+'<b>'+[floor(g.t/60)+':'+String(floor(g.t%60)).padStart(2,'0'),g.calls,max(0,Math.ceil(p.hp))+'%'][i]+'</b></div>').join('')+'</div>'+'<p>'+T('stats30').split(',').map((name,j)=>name+' · '+[Object.keys(p.visited||{}).length,floor(p.distance||0),p.rescues||0,p.callsMade||0][j]).join('　')+'</p>'+(!n?btn('again',()=>reset(checkpoint)):'')+btn('restart',()=>reset())+btn('menu',main)+'</section>')}
 
 function action(i){
 if(panel||mode!=='play')return
@@ -1271,17 +1293,17 @@ if(status!==lastStats){$('stats').innerHTML=status;lastStats=status}
 $('stats').style.opacity=opt.minimal&&!p.bag.includes(9)&&p.st>=99&&p.hp>=99&&!p.hide&&!g.aid&&!g.flash&&!g.ring&&clock>notice?.05:1;if(opt.touch)touchHUD()
 if(g.ring)$('tip').textContent='☎  '+(opt.touch?'':('[ '+key(8)+' / '+key(6)+' ]  '))+T('unknown');if(p.repair||p.aiding){let f=p.repair?(g.t-p.repair.start)/4:1-(p.until-g.t)/2.6;$('tip').textContent=T(p.repair?'mend':'assist')+'  '+floor(clamp(f)*100)+'%'}if(clock>notice)$('note').textContent='';if(clock>caption)$('sub').textContent=''
 }
-let previewLevel=1,atmos=1;let last=0,acc=0,frames=0,start=0
+let reflow=false,previewLevel=1,atmos=1;let last=0,acc=0,frames=0,start=0
 function loop(ms){
-let dt=min(.15,(ms-last)/1000);last=ms;clock+=dt
+if(reflow){resize();reflow=false}let dt=min(.15,(ms-last)/1000);last=ms;clock+=dt
 if(mode==='play'&&(!panel||panel==='phone')){acc+=dt;while(acc>=step&&mode==='play'){update(step);acc-=step}if(panel==='phone'&&$('locktime'))$('locktime').textContent=time();if(panel==='phone'&&$('phoneclock'))$('phoneclock').textContent=phoneclock()}
 if(mode==='dead'&&clock-g.ended>2.65)ending(0)
 render(ms/1000,dt);if(!panel&&mode==='play')hud()
-frames++;if(ms-start>2400){let fps=frames*1000/(ms-start);$('fps').textContent=opt.fps?Math.round(fps)+' FPS · '+cv.width+' × '+cv.height:'';if(!opt.quality){let r=clamp(scale+(fps<27?-.13:fps>54?.07:0),.44,1);if(scale!==r){scale=r;resize()}}frames=0;start=ms}
+frames++;if(ms-start>2400){let fps=frames*1000/(ms-start);$('fps').textContent=opt.fps?Math.round(fps)+' FPS · '+cv.width+' × '+cv.height:'';if(!opt.quality){let r=clamp(scale+(fps<27?-.13:fps>54?.07:0),.44,1);if(scale!==r){scale=r;reflow=true}}frames=0;start=ms}
 requestAnimationFrame(loop)}
-async function boot(){resize();let tasks=[shell,furnish,()=>{let seed=1997;street(()=>((seed=seed*16807%2147483647)/2147483647))},buildGrid];for(let [i,f] of tasks.entries()){await new Promise(r=>requestAnimationFrame(r));f();ui.innerHTML='<div class=loading>UNKNOWN CALLER　 /　 '+(i+1)*25+'%<progress max=4 value='+(i+1)+'></progress></div>'}
+async function boot(){resize();let tasks=[shell,furnish,()=>{let seed=1997;street(()=>((seed=seed*16807%2147483647)/2147483647))},buildGrid];for(let [i,f] of tasks.entries()){await new Promise(r=>requestAnimationFrame(r));f();ui.innerHTML='<div class=loading>UNKNOWN CALLER　 '+(i+1)*25+'%<progress max=4 value='+(i+1)+'></progress></div>'}
 count=verts.length/10;gl.bindBuffer(gl.ARRAY_BUFFER,still);gl.bufferData(gl.ARRAY_BUFFER,bake(),gl.STATIC_DRAW);verts=[];main();requestAnimationFrame(loop)}
 /*NIGHT*/
 const voices=VOICES_HERE
-boot()
+boot().catch(error=>{console.error(error);ui.innerHTML='<section><h2>UNKNOWN CALLER</h2><p></p><button onclick="location.reload()">↻ '+['Retry','Повторить','Tekrar dene'][opt.lang]+'</button></section>';ui.querySelector('p').textContent=error.message})
 </script></html>

@@ -7,7 +7,7 @@ async function open(){
  await new Promise((yes,no)=>{w.onopen=yes;w.onerror=()=>no(Error('socket'))})
  let history=[]
  w.onmessage=a=>{let q=JSON.parse(a.data);if(q.k==='snap')q.objects??=w.snap?.objects;history.push(q);w[q.k]=q}
- w.post=(k,o)=>w.send(JSON.stringify({...o,k,vsn:22}))
+ w.post=(k,o)=>w.send(JSON.stringify({...o,k,vsn:30}))
  w.until=async f=>{for(let i=0;i<300;i++){if(f(w))return;await wait(20)}throw Error('timeout '+history.slice(-3).map(q=>q.k))}
  return w}
 async function test(){
@@ -54,6 +54,8 @@ async function test(){
  assert.equal(c.snap.state.unit.t,guest.snap.state.unit.t)
  y.down=m.g.t+.06;y.hp=0;await wait(240);assert(guest.snap.players[1].dead)
  assert(!m.e.gone);m.g.t=1440;await c.until(q=>q.snap.ended===1)
+ const host=[c,guest,...list.slice(2)].find(u=>u.joined.id===c.room.host);host.post('return');await c.until(q=>!q.room.playing);assert(!rooms.get(code).game);host.post('handover',{id:guest.joined.id});await c.until(q=>q.room.host===guest.joined.id); console.log('PASS rematch lobby, host transfer');
+ for(let u of [c,...list.slice(2)])u.post('ready');await guest.until(q=>q.room.list.every(m=>m.id===q.room.host||m.ready));guest.post('start');await guest.until(q=>q.snap.state.t<2);assert(rooms.get(code).game!==m);console.log('PASS second match')
  console.log('PASS six, lobby, chat, authority, movement, doors, pickup race, give, FF, reconnect, patrol, revive, death, dawn')
  process.exit(0)}
 test().catch(e=>{console.error(e);process.exit(1)})

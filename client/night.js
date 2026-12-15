@@ -20,6 +20,8 @@ if(!p.cell){tone(915,.065,.08,p);return msg('dry')}
 if(g.t<p.nextPulse)return
 p.cell--;p.fireAt=g.t;p.nextPulse=g.t+.85;g.lightning=.21;g.shock=.14;tone(341,.54,.32,p,'triangle',48);pulse(p,16)
 let f=forward(),h=pt(e.x,e.y+1.25,e.z),d=dist(h,cam)
+let b=g.beast
+if(b&&g.gate&&g.t>b.stun){let q=pt(b.x,1.18,b.z),r=dist(q,cam);if(r<10&&!ray(cam,q)&&((q.x-cam.x)*f.x+(q.z-cam.z)*f.z+(q.y-cam.y)*f.y)>r*.94){b.fell=g.t;b.stun=g.t+[20,18,15][g.diff];return}}
 if(!e.gone&&g.t>=e.stun&&g.t>=g.entry&&d<10&&!ray(cam,h)&&((h.x-cam.x)*f.x+(h.z-cam.z)*f.z+(h.y-cam.y)*f.y)>d*.944){
 e.stun=g.t+[30,25,20][g.diff];e.ko=e.stun;e.fell=g.t;e.velocity=0;e.roll=fallSpace(e);e.susp=0;e.pause=0;state('stun')}}
 function phaseAmount(){return e.gone?clamp(1-(g.t-e.fade)/.54):e.returning?clamp((g.t-e.returning)/.53):1}
@@ -53,7 +55,7 @@ ctx.fillStyle=c;ctx.fillRect(a-r,b-r,2*r,2*r)}
 ctx.restore()}
 /*ONLINE*/
 
-dict(`outage|Power lost · panel downstairs|Нет питания · щиток на первом этаже|Elektrik kesildi · pano alt katta
+dict(`outage|Power lost · outside west wall|Нет питания · щиток снаружи на западной стене|Elektrik kesildi · pano batı duvarında
 mend|Repair door|Починить дверь|Kapıyı onar
 cancelFix|Cancel repair|Прервать ремонт|Onarımı durdur
 spent|Door beyond repair|Повторный ремонт невозможен|Tekrar onarılamaz
