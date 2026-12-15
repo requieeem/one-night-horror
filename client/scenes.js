@@ -66,7 +66,7 @@ function cabin(t,menu,list){
  for(let q of r.team){
  if(r.drive&&g.t>r.drive+.75||dist(q,cam)>34)continue
  let v=q.draw||q,alpha=r.drive?clamp((g.t-r.drive)/.75):clamp(1-(g.t-r.start)/.85)
- person({x:v.x,y:v.y-alpha*2.1,z:v.z,yaw:pi-q.rot,skin:q.j>0?4:5,gait:q.alert||r.neutral&&!r.leave?0:.85,phase:q.walk,officer:true,hand:q.alert?g.t+1:0},t,dist(v,cam)>14)
+ person({x:v.x,y:v.y-alpha*2.1,z:v.z,yaw:pi-q.rot,skin:q.j>0?4:5,gait:!q.moving||q.alert||r.neutral&&!r.leave?0:.85,phase:q.walk,officer:true,hand:q.alert||q.inspect>g.t?g.t+1:0},t,dist(v,cam)>14)
  if(dist(v,cam)<10)list.unshift([v.x+sin(q.rot),1.36+v.y,v.z+cos(q.rot),-1.74])
  }
  }
@@ -92,10 +92,14 @@ function sleigh(u,t){
  for(let i=1;i<=24;i++)box(-1-i*.37,sin(t*5+i)*.31,cos(i),.044,.042,.044,gold,6)
  group(0,0,0)
 }
-const suits=[0x9b554a,0x345875,0x8ba123,0x644213,0x826584,0x326487,0x321345,0x762453]
+const suits=[0x9b554a,0x345875,0xc29850,0x426453,0x826584,0x326487,0x321345,0x762453]
+function identity(){
+ let i=p.skin??read('look')??0
+ return {coat:p.wraith?black:suits[i],pants:i%3===0?0x293e54:0x292935,shoe:i%2?dark:0xa5a49c,tan:p.wraith?black:[0xe9b996,0x8c553e,0xbf8460,0xe2ad88,0x8a4f39,0xd69a6e,0xd9ad85,0xb27c61][i]}
+}
 function person(v,t,lod){
  let i=v.skin,C=v.officer?0x24374b:online?coats[i]:suits[i],tan=[0xe9b996,0x8c553e,0xbf8460,0xe2ad88,0x8a4f39,0xd69a6e,0xd9ad85,0xb27c61][i],hair=[0x43211c,0x251c19,0x171319,0x855232,0x221c20,0x4f352b,0xcf9859,0x241b19][i],jeans=i%3===0?0x293e54:0x292935
- let r=pi-v.yaw,N=lod?6:12,walk=(v.gait||0)*sin(v.phase),c=v.down?.61:v.ride?.08:v.low||v.aiding?.36:0,H=.93-c+.009*sin(t*2)+.026*abs(walk),W=i%2?.227:.194
+ let r=pi-(v.ride?v.heading??v.yaw:v.yaw),N=lod?6:12,walk=(v.gait||0)*sin(v.phase),c=v.down?.61:v.ride?.08:v.low||v.aiding?.36:0,H=.93-c+.009*sin(t*2)+.026*abs(walk),W=i%2?.227:.194
  let busy=v.phone||v.aiding||v.hand>g?.t,hit=v.hurt&&g.t-v.hurt<.4
  group(v.x,v.y+(v.air||0),v.z,r)
  cone(0,H-.1,0,W*.85,W,.47,C,12,N,.69)
@@ -103,10 +107,11 @@ function person(v,t,lod){
  cone(0,H+.47,0,.074,.079,.14,tan,2,N)
  for(let j of [-1,1]){
  let a=j*walk,A=[j*.104,.104+max(0,cos(v.phase)*j)*(v.gait||0)*.109,(v.ride?.22+.15*a:a*.23)-(v.down?.41:0)],K=[.111*j,.484-c*.36,.075+a*.134+c*.65]
+ if(v.ride){let angle=(v.pedal||0)+(j<0?pi:0);A=[.15*j,.51+.17*sin(angle),.17*cos(angle)];K=[.15*j,.715+.11*sin(angle),.32+.06*cos(angle)]}
  joint([.086*j,H,0],K,.11,.089,jeans,12,N);joint(K,A,.086,.062,jeans,12,N);box(A[0],A[1]-.027,A[2]+.06,.141,.123,.26,i%2?dark:0xa5a49c,13)
  let B=[j*W,H+.353,0],D=[j*(W+.048),H+.062,-a*.164],F=[j*(W+.036),H-.21,-a*.31+.079]
  if(busy&&(j===1||v.aiding)){F=[j*.154,H+(v.phone?.408:.093),.35];D[2]=.123}
- if(v.gestureEnd>g.t&&!busy){
+ if(v.gestureEnd>g?.t&&!busy){
  let u=v.gestureEnd-g.t,f=clamp(min(u,1.55-u)*5)
  if(j===1||v.gesture===5){
  let m=v.gesture,k=sin(u*10)
@@ -114,7 +119,9 @@ function person(v,t,lod){
  F=F.map((n,i)=>mix(n,hand[i]+(i===1?H:0),f));D=[j*(W+.09),H+.24+f*.12,.14]
  }}
  if(v.repair||v.aiding){F=[.16*j,H+.02+.09*sin(t*10+j),.42];D[2]=.17}
+ if(v.ride){D=[j*.32,1.15,.18];F=[j*.22,1.11,.44]}
  joint(B,D,.092,.069,C,12,N);joint(D,F,.069,.042,i===3||i===6?tan:C,12,N);joint(F,[F[0],F[1]-.093,F[2]+.045],.047,.04,tan,2,N)
+ if(v.officer&&j===1){box(F[0],F[1]-.02,F[2]+.11,.079,.082,.227,black,13);box(F[0],F[1]-.02,F[2]+.23,.06,.064,.021,0xffeabc,6)}
  if(j===1&&v.phone){box(F[0],F[1]+.04,F[2],.088,.175,.014,black);box(F[0],F[1]+.04,F[2]-.01,.08,.152,.008,0x70cadd,6)}
  if(!lod){box(.084*j,H+.063,.133,.087,.098,.017,jeans,12);box(.014*j,H+.208,.14,.006,.407,.009,0xc7b9a5)}
  }
@@ -179,23 +186,27 @@ function fury(t){
  if(u)box(25,4.52,-22.91,.33,.32,.3,red,6)
  }
  if(!b||dist(cam,b)>38)return
- let down=b.fell?clamp(min((g.t-b.fell)*2,(b.stun+.8-g.t)*1.25)):0,fur=0xe2e3d6,shade=0xb9c5bf,lod=low||dist(cam,b)>14,lung=.05*sin(t*3),bite=clamp(1-abs(g.t-b.attack-.29)*3)
+ let down=b.fell?clamp(min((g.t-b.fell)*2,(b.stun+.8-g.t)*1.25)):0,fur=0xe2e3d6,shade=0xb9c5bf,lod=low||dist(cam,b)>14,lung=.05*sin(t*3),bite=b.bite?clamp(1-abs(g.t-b.attack-b.delay)*2.5):b.state==='roar'?.7:0,rear=b.state==='rear'?sin(pi*clamp((g.t-b.attack)/1.11)):0
  group(b.draw?.x??b.x,0,b.draw?.z??b.z,b.rot)
  function oval(x,y,z,w,h,d,c,k=12){
  let N=lod?4:7
  for(let j=0;j<N;j++){let a=pi*j/N,r=pi/N;cone(x,y-h*cos(a),z,w*sin(a),w*sin(a+r),h*(cos(a)-cos(a+r)),c,k,lod?7:13,d/w)}
  }
- let y=1.21-.61*down
+ let y=1.21-.61*down+rear*.55,pace=clamp((b.speed||0)/1.12)
  oval(0,y,0,.69,.69+lung,1.28,fur);oval(0,y+.17,.57,.72,.75,.79,fur)
  for(let s of [-1,1])for(let j of [-1,1]){
- let x=.42*s,v=sin(b.step)*s*j*(1-down),z=.72*j+.3*v,h=.16+max(0,v)*.2
+ let x=.42*s,v=sin(b.step+(j===1?.7:0))*s*j*(1-down)*pace,z=.72*j+.3*v,h=.16+max(0,v)*.18+(j===1?rear*1.22+bite*.18:0)
  joint([x,y,z-.29*v],[x,h,z],.32,.19,shade);oval(x,h,z+.1,.23,.15,.32,fur)
  if(!lod)for(let a=-1;a<=1;a++)box(x+a*.1,h-.064,z+.39,.048,.062,.12,black)
  }
- let h=y+.34+lung-.28*bite
+ let h=y+.34+lung-.28*bite+rear*.57+(b.state==='idle'?.135*sin(t*2)-.22:0)
  oval(0,h,1.25,.47,.47,.53,fur)
  oval(0,h-.1,1.65,.278,.21,.38,shade);oval(0,h-.05,1.97,.178,.12,.098,black)
- oval(0,h-.32-bite*.14,1.67,.24,.078,.28,black)
+ oval(0,h-.30-bite*.31,1.67,.255,.097,.32,shade)
+ oval(0,h-.27-bite*.135,1.68,.232,.052+.164*bite,.296,0x3c1921)
+ if(!lod)for(let j=-3;j<=3;j++){cone(j*.064,h-.38,1.94,.005,.032,.096,white,2,6);cone(j*.062,h-.27-bite*.31,1.93,.028,0,.088,white,2,6)}
+ if(winter()&&!lod)for(let j=0;j<4;j++){let f=(t*.75+j*.08)%1;oval(sin(t+j)*.046,h-.1+f*.24,2+f*.43,.051*sin(pi*f),.044,.066,0x8b9ba7,2)}
+ if(!lod)for(let j=0;j<24;j++){let a=pi*j/12;cone(.47*sin(a),h-.38+.17*cos(a),1.23+.23*cos(a),.001,.071,.24,j%2?shade:fur,12,5)}
  for(let j of [-1,1]){
  oval(.32*j,h+.34,1.18,.14,.17,.12,shade)
  oval(.229*j,h+.084,1.69,.084,.063,.038,0xff1806,6)

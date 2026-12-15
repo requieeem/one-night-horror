@@ -1,4 +1,4 @@
-const CACHE='unknown-caller-30-a'
+const CACHE='unknown-caller-31-a'
 self.addEventListener('install',e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(['/','/manifest.webmanifest','/icon.png']))))
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('unknown-caller-')&&k!==CACHE).map(k=>caches.delete(k))))))
 self.addEventListener('fetch',e=>{

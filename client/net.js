@@ -1,5 +1,7 @@
 const coopAwards='together,alone,lastMan,friend,teamwork,unbroken,squad,perfect,six'.split(',')
-dict(`solo|Single player|Одиночная игра|Tek oyuncu
+dict(`hunter|KILLER|УБИЙЦА|KATİL
+spare|Revive available|Есть шанс|Canlanabilir
+solo|Single player|Одиночная игра|Tek oyuncu
 coop|Online co-op|Онлайн кооператив|Çevrimiçi ortak oyun
 skin|Character|Персонаж|Karakter
 hub|Play together|Игра с друзьями|Birlikte oyna
@@ -12,7 +14,7 @@ room|Room|Комната|Oda
 roomName|Room name|Название комнаты|Oda adı
 capacity|Players|Игроки|Oyuncular
 public|Public|Открытая|Herkese açık
-ff|Friendly fire · private rooms|Урон союзникам · только закрытые|Dost ateşi · sadece özel
+
 rejoin|Allow reconnect|Переподключение|Yeniden bağlan
 code|Room code|Код комнаты|Oda kodu
 copy|Copy code|Скопировать код|Kodu kopyala
@@ -54,13 +56,13 @@ duration|Co-op · seconds|В сети · секунды|Ortak süre · sn
 noneYet|No open rooms|Нет открытых комнат|Açık oda yok
 endpoint|Server address|Адрес сервера|Sunucu adresi`)
 let socket,room,selfId,token,roster=[],mine,remote,historyNet=[],muted=new Set(),ping=0,retry=0,pending=0,seq=0,observing=0,currentView,skin=read('look')||0,rotate=0,latest='',chatUntil=0
-const cast=['Ava','Miles','Jade','Theo','Iris','Joel','Maya','Alex'],coats=[0x9b554a,0x345875,0xc29850,0x426455,0x714769,0x3c4256,0x829094,0x924029]
+const cast=['Ava','Miles','Jade','Theo','Iris','Joel','Maya','Alex'],coats=[0x9b554a,0x345875,0xc29850,0x426453,0x826584,0x326487,0x321345,0x762453]
 const endpoint=()=>read('ws')||SERVER_URL_HERE||(location.protocol==='file:'?'ws://localhost:3000/ws':(location.protocol==='https:'?'wss://':'ws://')+location.host+'/ws')
 const esc=x=>String(x??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
 const field=(k,v,max=18)=>'<label>'+T(k)+'<input type=text maxlength="'+max+'" id="n'+k+'" value="'+esc(v)+'"></label>'
 const row=x=>'<div class=row>'+x+'</div>'
 function invited(){let code=new URLSearchParams(location.search).get('room');if(code)joinScreen(code)}
-function send(k,o={}){if(socket?.readyState===1&&socket.bufferedAmount<32768)socket.send(JSON.stringify({...o,k,vsn:30}))}
+function send(k,o={}){if(socket?.readyState===1&&socket.bufferedAmount<32768)socket.send(JSON.stringify({...o,k,vsn:31}))}
 function disconnect(){stopMic();if(socket){send('leave');socket.onclose=null;socket.close()}socket=null;online=false;room=null;token=null;mine=null;remote=null;roster=[];historyNet=[];retry=0;$('netBar').innerHTML=''}
 function leaveRoom(){disconnect();main()}
 function failure(k){disconnect();mode='menu';page('coop',()=>'<p>'+T(k)+'</p>',hub)}
@@ -82,8 +84,8 @@ function hub(){disconnect();mode='menu';page('hub',()=>btn('create',()=>configSc
 function joinScreen(code){page('join',()=>field('nick',read('nick')||cast[skin])+field('code',code,6)+btn('join',()=>{save('nick',$('nnick').value.trim());connect('join',{code:$('ncode').value.trim().toUpperCase()})}),hub)}
 function configScreen(){
  let c=room?.config||{max:6,diff:1,name:'23:47',rejoin:true,holiday:opt.holiday}
- page('create',()=> (room?'':field('nick',read('nick')||cast[skin]))+field('roomName',c.name,22)+[['capacity',[2,3,4,5,6],c.max-2],['level',T('diff').split(','),c.diff]].map(([k,list,val])=>'<label>'+T(k)+'<select id="n'+k+'">'+list.map((s,i)=>'<option '+(val===i?'selected':'')+'>'+s+'</option>').join('')+'</select></label>').join('')+['holiday','public','ff','rejoin'].map(a=>'<label>'+T(a)+'<input type=checkbox id="n'+a+'" '+(c[a]?'checked':'')+'></label>').join('')+btn(room?'save':'create',()=>{
- let config={name:$('nroomName').value,max:+$('ncapacity').value,diff:$('nlevel').selectedIndex,holiday:$('nholiday').checked,ff:$('nff').checked,public:$('npublic').checked,rejoin:$('nrejoin').checked}
+ page('create',()=> (room?'':field('nick',read('nick')||cast[skin]))+field('roomName',c.name,22)+[['capacity',[2,3,4,5,6],c.max-2],['level',T('diff').split(','),c.diff]].map(([k,list,val])=>'<label>'+T(k)+'<select id="n'+k+'">'+list.map((s,i)=>'<option '+(val===i?'selected':'')+'>'+s+'</option>').join('')+'</select></label>').join('')+['holiday','public','rejoin'].map(a=>'<label>'+T(a)+'<input type=checkbox id="n'+a+'" '+(c[a]?'checked':'')+'></label>').join('')+btn(room?'save':'create',()=>{
+ let config={name:$('nroomName').value,max:+$('ncapacity').value,diff:$('nlevel').selectedIndex,holiday:$('nholiday').checked,public:$('npublic').checked,rejoin:$('nrejoin').checked}
  if(room){send('config',config);lobby()}else{save('nick',$('nnick').value);connect('create',config)}}),room?lobby:hub)}
 async function copyValue(invite){
  let u=new URL(location.href);u.search='';u.hash='';u.searchParams.set('room',room.code)
@@ -115,10 +117,16 @@ function syncWorld(a){
  if(panel==='connecting')resume()
  let last=mine,old=roster;roster=a.players;mine=roster.find(v=>v.id===selfId);if(!mine)return
  for(let v of roster){let q=old.find(w=>w.id===v.id);v.draw=(q?q.draw:null)||pt(v.x,v.y,v.z)}
- if(mine.dead&&mic)stopMic();let live=roster.filter(v=>!v.dead)
- let v=mine.dead?live[observing%live.length]||mine:mine
+ if(mine.dead&&mic)stopMic();let live=roster.filter(v=>!v.dead&&room.list.some(u=>u.id===v.id&&u.connected))
+ let killer={...a.npc,id:'hunter',yaw:pi-a.npc.rot,pitch:0,low:a.npc.stun>a.state.t,down:0,bag:[],counts:{},phase:a.npc.walk,hp:100,st:100,breath:100,batt:0,logs:[],texts:[],phone:false,hide:0,air:0,skin:6}
+ let pool=[...live,killer]
+ if(mine.dead&&!pool.some(u=>u.id===currentView))observing=0
+ let v=mine.dead?pool[(observing%pool.length+pool.length)%pool.length]:mine
+ p.wraith=v===killer;p.skin=v.skin
+ if(p.wraith&&e.gone!==killer.gone){currentView=null;focusFade=clock}
+ if(mine.dead&&currentView!==v.id)focusFade=clock
 
- p.ride=v.ride;p.distance=mine.distance;p.visited=mine.visited;p.callsMade=mine.callsMade;p.rescues=mine.rescues;p.service=v.service;p.released=mine.released;p.remotePhone=mine.dead&&v.phone
+ p.punchAt=v.punchAt;p.pedal=v.pedal;p.steer=v.steer;p.heading=v.heading;p.ride=v.ride;p.distance=mine.distance;p.visited=mine.visited;p.callsMade=mine.callsMade;p.rescues=mine.rescues;p.service=v.service;p.released=mine.released;p.remotePhone=mine.dead&&v.phone
  if(mine.dead)sampleView(v,a.state.t,currentView!==v.id||dist(p,v)>6);if(currentView!==v.id){currentView=v.id;Object.assign(p,pt(v.x,v.y,v.z));p.yaw=v.yaw;p.pitch=v.pitch}
  if(mine.dead&&samples.length===1)p.height=v.down?.39:v.low?.91:1.62
  if(mine.hurt!==last?.hurt&&mine.hurt){g.injury=a.state.t;g.hitSeed=random()*6;g.shock=.61;p.fear=1;tone(136,.44,.34,null,'triangle',32)}
@@ -134,7 +142,7 @@ function syncWorld(a){
  if(g.unit&&a.state.unit)for(let u of a.state.unit.team){let q=g.unit.team.find(i=>i.j===u.j);u.draw=q?.draw||pt(u.x,u.y,u.z)}
  if(mine.used&&!last?.used)msg('usedLife')
  Object.assign(g,a.state,{batt:v.batt,silent:v.silent,vol:v.vol,flash:v.flash,ring:mine.ring||0,logs:mine.logs.map(([t,a])=>[new Date((1427+t*373/1440)*60000).toISOString().slice(11,16),a]),texts:mine.texts,calls:mine.logs.length})
- if(panel==='phone'&&!!ring!==!!g.ring)phone()
+ updateLine(last);if(panel==='phone'&&!!ring!==!!g.ring)phone()
  if(mine.friend)unlock('friend');if(mine.team)unlock('teamwork')
  if(!mine.dead&&live.length===1)unlock('lastMan')
  let jumped=e.gone&&!a.npc.gone;remote=a.npc;let pos=jumped?pt(remote.x,remote.y,remote.z):pt(e.x,e.y,e.z);Object.assign(e,a.npc,pos)
@@ -159,7 +167,7 @@ function syncWorld(a){
  }}
 function netAction(i){
  if(i===15)return team()
- if(mine?.dead){if(i===6)observing++;return}
+ if(mine?.dead){if(i===6)observing++;if(i===11)observing--;return}
  if(mine?.down){if(i===6)send('chat',{q:1});return}
  if(i===6&&target?.type==='panelCode'&&!g.ring)return keypad();if(i===6&&ally()&&!g.ring)return send('help',{id:ally().id});if(i===9)return bag()
  if(i===8||i===6&&g.ring)return phone()
@@ -178,10 +186,10 @@ function netFrame(dt){
  if(!mine)return
  let v=roster.find(a=>a.id===currentView)||mine,k=i=>!!keys[opt.bind[i]],x=panel?0:+k(3)-k(2)+joy[0],z=panel?0:+k(0)-k(1)-joy[1],y=p.yaw
  pending-=dt
- if(pending<=0){pending=.05;send('move',{v:[x,z,y,p.pitch,+k(4),+k(12),++seq]});if(mine.phone!==(panel==='phone'))send('phone',{i:panel==='phone'})}
- let speed=(p.down?.38:k(4)&&p.st>1&&!p.low?4.6:p.low?1.16:2.51)/max(1,hypot(x,z))*(p.hp>0&&p.hp<25?.82:1)
+ if(pending<=0){pending=.05;send('move',{v:[x,z,y,p.pitch,keys.ShiftLeft||keys.ShiftRight?-1:+k(4),+k(12),++seq]});if(mine.phone!==(panel==='phone'))send('phone',{i:panel==='phone'})}
+ let speed=(p.down?.38:keys.ShiftLeft||keys.ShiftRight||hypot(x,z)<.43?1.03/max(.39,hypot(x,z)):k(4)&&p.st>1&&!p.low?4.6:p.low?1.16:2.51)/max(1,hypot(x,z))*(p.hp>0&&p.hp<25?.82:1)
  if(!p.hide&&!mine.dead&&!mine.aiding&&dist(p,v)<.55){
- if(p.ride)speed=(mine.speed||0)/max(1,hypot(x,z));let h=min(dt,.048)*speed,dx=(cos(y)*x+sin(y)*z)*h,dz=(sin(y)*x-cos(y)*z)*h
+ if(p.ride)speed=0;let h=min(dt,.048)*speed,dx=(cos(y)*x+sin(y)*z)*h,dz=(sin(y)*x-cos(y)*z)*h
  if(!roster.some(w=>w!==mine&&!w.dead&&!w.hide&&hypot(p.x+dx-w.x,p.z+dz-w.z)<.48&&abs(p.y-w.y)<1))move(p,dx,dz)}
  if(mine.dead)spectate(dt);else p.air=mix(p.air||0,mine.air||0,1-Math.exp(-dt*28));let blend=1-Math.exp(-dt*16)
  for(let axis of ['x','y','z']){
@@ -195,19 +203,33 @@ function netFrame(dt){
 function netHUD(){
  mixVoices();let b=$('netBar');b.hidden=!!panel
  if(panel||!mine)return
- let live=roster.filter(w=>!w.dead),q=mine.dead?T('watch')+' · '+(room.list.find(u=>u.id===currentView)?.name||'')+' '+Math.ceil(p.hp)+' ♥ · '+live.length+' · '+time():mine.down?T('down')+' · '+Math.ceil(mine.down-g.t):mine.aiding?T('assist')+' …':T('team')
- if(!b.firstChild){let el=document.createElement('button');el.id='teamBtn';el.onclick=team;b.append(el,document.createElement('span'))}
- if(mic&&micMode===1&&!$('ptt')){let a=document.createElement('button');a.id='ptt';a.style.cssText='pointer-events:auto;background:#301923aa;padding:8px';a.textContent=T('holdTalk');a.onpointerdown=ev=>{a.setPointerCapture(ev.pointerId);talk(true)};a.onlostpointercapture=a.onpointercancel=a.onpointerup=()=>talk(false);b.insertBefore(a,b.lastChild)}if(!mic||micMode!==1)$('ptt')?.remove();b.firstChild.textContent=(speaking?'◉ '+speaking+' · ':'')+q+' · '+ping+' ms';b.lastChild.textContent=clock<chatUntil?latest:''}
+ let live=roster.filter(w=>!w.dead&&room.list.some(u=>u.id===w.id&&u.connected)),q=mine.dead?T('watch')+' · '+(room.list.find(u=>u.id===currentView)?.name||'')+' '+Math.ceil(p.hp)+' ♥ · '+live.length+' · '+time():mine.down?T('down')+' · '+Math.ceil(mine.down-g.t):mine.aiding?T('assist')+' …':T('team')
+ if(mine.dead){
+ let who=room.list.find(a=>a.id===currentView),cur=roster.find(a=>a.id===currentView)
+ b.style.color=p.wraith?'#ff645b':'#fff'
+ q=(p.wraith?T('hunter'):(who?.name||'')+' · '+(cast[cur?.skin]||'')+' · '+Math.ceil(p.hp)+'/100 ♥ '+(cur?.used?T('usedLife'):T('spare')))+' · '+live.length+' · '+timer(g.t)
+ }else b.style.color=''
+ if(!mine.dead&&!mine.down&&!mine.aiding)q+=(openZone(p)?' · PvP':' · ◇');if(!b.firstChild){let el=document.createElement('button');el.id='teamBtn';el.onclick=team;b.append(el,document.createElement('span'))}
+ if(mic&&micMode===1&&!$('ptt')){let a=document.createElement('button');a.id='ptt';a.style.cssText='pointer-events:auto;background:#301923aa;padding:8px';a.textContent=T('holdTalk');a.onpointerdown=ev=>{a.setPointerCapture(ev.pointerId);talk(true)};a.onlostpointercapture=a.onpointercancel=a.onpointerup=()=>talk(false);b.insertBefore(a,b.lastChild)}if(!mic||micMode!==1)$('ptt')?.remove();b.firstChild.textContent=(speaking?'◉ '+speaking+' · ':'')+q+' · '+ping+' ms';b.firstChild.style.color=b.style.color;b.lastChild.textContent=clock<chatUntil?latest:''
+ if(mine.dead&&(clock-focusFade<.38||p.wraith&&e.gone)){ctx.fillStyle='rgba(0,0,0,'+(p.wraith&&e.gone?1:clamp(1-(clock-focusFade)/.38))+')';ctx.fillRect(0,0,vw(),vh())}}
+window.addEventListener('keydown',ev=>{if(online&&mine?.dead&&!panel&&['ArrowLeft','ArrowRight'].includes(ev.code)&&!ev.repeat){observing+=ev.code==='ArrowRight'?1:-1;ev.preventDefault()}})
 
 
 function wardrobe(backTo){
  function showSkin(){show('skin',()=>'<section><small>'+T('skin')+'　0'+(skin+1)+' / 08</small><h2>'+cast[skin]+'</h2>'+row(btn('◀',()=>{skin=(skin+7)%8;showSkin()})+btn('▶',()=>{skin=(skin+1)%8;showSkin()})+btn('save',()=>{save('look',skin);backTo()})+btn('back',()=>{skin=read('look')||0;backTo()}))+'<input type=range style="width:100%;max-width:none" min=0 max=628 value="'+floor(rotate*100)+'" oninput="rotate=this.value/100"></section>','')}
  showSkin()}
 function studio(t){
- verts.length=0;group(0,0,0);person({skin,x:innerWidth>620?.43:0,y:innerWidth>620?-.94:-.59,z:-2.3,yaw:pi-rotate,phase:0},t,false)
- gl.clear(gl.DEPTH_BUFFER_BIT);gl.uniform3f(U('eye'),0,0,0);gl.uniform4f(U('rot'),1,0,1,0);gl.uniform1f(U('flash'),.49)
- gl.uniform4fv(U('lights[0]'),[1,1,-1,2.4,-1,.2,-2.5,-1.7,0,2,-4,2,0,-1,-1,1])
- let f=innerWidth>620?1.98:1.2;gl.uniform2f(U('lens'),f*innerHeight/innerWidth,f);draw(moving)}
+ gl.uniform1f(U('bright'),1.04)
+ gl.uniform3f(U('stalker'),0,-3,0)
+ let w=vw(),h=vh(),wide=w/h>1.2
+ verts.length=0;group(0,0,0)
+ let x=wide?.49*w/h:0,y=wide?-.88:-.42
+ cone(x,y-.08,-2.65,.56,.54,.075,0x5b5550,13,24)
+ person({skin,x,y,z:-2.65,yaw:pi-rotate,phase:0},t,false)
+ gl.clearColor(.026,.045,.06,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT)
+ gl.uniform3f(U('eye'),0,0,0);gl.uniform4f(U('rot'),1,0,1,0);gl.uniform1f(U('flash'),1.38)
+ gl.uniform4fv(U('lights[0]'),[x+.6,.54,-1.55,3.2,x-.6,.4,-2.5,-2.5,x,2,-4,2,x,-1,-1,1])
+ let f=wide?2.32:1.56;gl.uniform2f(U('lens'),f*h/w,f);draw(moving)}
 function companions(t){for(let q of roster)if(q.id!==currentView&&!q.hide&&!q.dead&&dist(cam,q)<30)person({...q,...q.draw},t,dist(cam,q)>10||low)}
 dict(`talk|Voice chat|Голосовой чат|Sesli sohbet
 holdTalk|Hold G to talk|Говорить · держите G|Konuşmak için G

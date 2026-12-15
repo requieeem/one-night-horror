@@ -4,19 +4,19 @@ const port=Number(process.env.PORT||3000),allow=(process.env.ALLOWED_ORIGINS||('
 const rooms=new Map(),clients=new Set(),id=()=>crypto.randomBytes(18).toString('base64url')
 function text(s,n){return typeof s==='string'?s.replace(/[\x00-\x1f<>\u202a-\u202e]/g,'').trim().slice(0,n):''}
 function number(n,a,b){return Number.isInteger(n)&&n>=a&&n<=b?n:a}
-function opts(a){return {holiday:a.holiday!==false,max:number(a.max,2,6),diff:number(a.diff,0,2),public:a.public===true,ff:a.ff===true&&!a.public,rejoin:a.rejoin!==false,name:text(a.name,22)||'Night'}}
+function opts(a){return {holiday:a.holiday!==false,max:number(a.max,2,6),diff:number(a.diff,0,2),public:a.public===true,rejoin:a.rejoin!==false,name:text(a.name,22)||'Night'}}
 function blast(r,a){for(let m of r.members)m.ws?.send(a)}
 function lobby(r){blast(r,{k:'room',code:r.code,host:r.host,config:r.config,list:r.members.map(({id,name,skin,ready,ws,mic})=>({id,name,skin,ready,mic,connected:!!ws})),playing:!!r.game})}
 function remove(c,final=false){
  let r=c.room,m=c.user;if(!r||m.ws!==c)return
- c.room=null;c.user=null;m.ws=null;m.mic=false;m.left=Date.now();m.ready=false
+ c.room=null;c.user=null;r.game?.connected(m.id,false);m.ws=null;m.mic=false;m.left=Date.now();m.ready=false
  if(final||!r.config.rejoin){m.token=null
  if(r.game){let v=r.game.players.find(q=>q.id===m.id);v.dead=true;v.hp=0}
  r.members=r.members.filter(a=>a!==m)}
  if(m.id===r.host)r.host=r.members.find(q=>q.ws)?.id
  if(!r.members.length)rooms.delete(r.code);else lobby(r)}
 function join(c,r,m){
- m.ws=c;c.rev=null;c.room=r;c.user=m;r.host||=m.id
+ r.game?.connected(m.id,true);m.ws=c;c.rev=null;c.room=r;c.user=m;r.host||=m.id
  c.send({k:'joined',id:m.id,token:m.token,code:r.code});lobby(r)}
 function message(c,a){
  let err=reason=>c.send({k:'error',reason}),r=c.room,m=c.user,k=a.k,now=Date.now()
@@ -24,7 +24,7 @@ function message(c,a){
  if(!r){
  if(k!=='reconnect'&&now-(c.lastTry||0)<300)return err('invalid')
  c.lastTry=now
- if(a.vsn!==30)return err('version')
+ if(a.vsn!==31)return err('version')
  if(k==='list')return c.send({k:'list',rooms:[...rooms.values()].filter(x=>x.config.public&&!x.game).map(x=>[x.code,x.config.name,x.members.length,x.config.max,x.config.diff])})
  if(k==='create'){
  if(rooms.size>=Number(process.env.MAX_ROOMS||24))return err('full')
@@ -43,6 +43,7 @@ function message(c,a){
  let user={id:id(),token:id(),skin:number(a.skin,0,7),name:text(a.nick,18)||'Guest '+(r.members.length+1),ready:false}
  r.members.push(user);return join(c,r,user)}
  if(k==='leave')return remove(c,true)
+ if(['chat','rtc','mic'].includes(k)&&r.game?.players.find(v=>v.id===m.id)?.dead)return
  if(k==='mic'){m.mic=!!a.on;blast(r,{k:'mic',id:m.id,on:m.mic});return}
  if(k==='rtc'){
  let other=r.members.find(x=>x.id===a.id)
@@ -118,7 +119,7 @@ setInterval(()=>{
  let key=JSON.stringify([a.objects,a.loot]);if(key!==r.key){r.key=key;r.rev=(r.rev||0)+1}
  for(let m of r.members)if(m.ws){
  let changes=m.ws.rev===r.rev?{objects:undefined,loot:undefined}:{}
- let players=a.players.map(v=>v.id===m.id?v:{...v,logs:undefined,texts:undefined,counts:undefined,bag:undefined,equipped:v.bag[v.slot]})
+ let players=a.players.map(v=>v.id===m.id?v:{...v,busy:!!(v.callState||v.ring||v.down||!v.batt),callState:undefined,blockedCalls:undefined,result:undefined,missed:undefined,logs:undefined,texts:undefined,counts:undefined,bag:undefined,equipped:v.bag[v.slot]})
  m.ws.send({...a,...changes,players,events:a.events.filter(b=>!['voice','msg','heard'].includes(b[0])||b[1]===m.id)})
  m.ws.rev=r.rev}
  if(a.ended!==null)r.done=now}

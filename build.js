@@ -11,4 +11,4 @@ let voice=read('assets/voices.json')
 function emit(path,src){src=src.replace('VOICES_HERE',()=>voice);new Function(src.split('<script>')[1].split('</script>')[0]);out(path,src)}
 emit('single.html',s.replace('/*ONLINE*/',''))
 if(fs.existsSync('integrate.js'))require('./integrate')(edit,read)
-if(fs.existsSync('client/net.js'))emit('client/index.html',s.replace('/*ONLINE*/',()=>read('client/net.js').replace('ICE_CONFIG_HERE',()=>JSON.stringify(process.env.PUBLIC_STUN_URL?[{urls:process.env.PUBLIC_STUN_URL}]:[])).replace('SERVER_URL_HERE',()=>JSON.stringify(process.env.PUBLIC_WS_URL||''))))
+if(fs.existsSync('client/net.js'))emit('client/index.html',s.replace('/*ONLINE*/',()=>read('client/contacts.js')+'\n'+read('client/net.js').replace('ICE_CONFIG_HERE',()=>JSON.stringify(process.env.PUBLIC_STUN_URL?[{urls:process.env.PUBLIC_STUN_URL}]:[])).replace('SERVER_URL_HERE',()=>JSON.stringify(process.env.PUBLIC_WS_URL||''))))

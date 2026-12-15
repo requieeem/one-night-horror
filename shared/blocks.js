@@ -1,7 +1,12 @@
-const homes=[]
+const homes=[],furnishingRanges=[]
 function residence(x,z,i){
  const side=i%2?1:-1, two=i%4===0,wallTint=[0xbba38e,0x899997,0x9f7372,0x79899a,0xb7af95][i%5],cloth=[0x6a3443,0x305448,0x37476b][i%3],front=z+5
  homes.push({x,z,two,i})
+ box(x,-.12,z,10.23,.27,10.23,0x706f69,14)
+ let start=0
+ function mark(){if(typeof verts!=='undefined')start=verts.length}
+ function finishRoom(){if(typeof verts!=='undefined')furnishingRanges.push([start,verts.length])}
+
  for(let y of two?[0,3]:[0]){
  wall(x,y,z-5,10,0,'',wallTint)
  for(let j of [-1,1]){
@@ -16,17 +21,30 @@ function residence(x,z,i){
  for(let k=0;k<18;k++)box(x+4,(k+1)/6-.06,z+3-(k+.5)/3,1.98,.12,.34,wood,1)
  for(let a of [0,3])wall(x+3,a,z,6,pi/2,'',wallTint)
  }
- lamp(x,y,z+2)
+ mark();lamp(x,y,z+2)
  box(x+1,y+1.32,front-.12,.13,.21,.08,white);obj('switch',x+1,y+1.32,front-.19,{id:lamps.length-1})
- if(y){ward(x-3.4,y,z-4.38);table(x-2,y,z+3,2,1);lamp(x-2,y+.85,z+3,true);tv(x,y+1.6,z-4.87);continue}
+ if(y){ward(x-3.4,y,z-4.38);table(x-2,y,z+3,2,1);lamp(x-2,y+.85,z+3,true);tv(x,y+1.6,z-4.87)
+ block(x-3.46,3.32,z-.95,2,.64,2.5,wood,1)
+ box(x-3.46,3.75,z-.95,2.02,.25,2.51,cloth,12)
+ for(let s of [-1,1])box(x-3.46+s*.45,3.96,z-1.82,.8,.18,.45,white,12)
+ lamp(x-2,y,z-2);plant(x+1.96,3,z+3.8);finishRoom();continue}
  let k=two?-1:side,X=x+3.22*k,Z=z+(i%3-1)*.53
- wall(X,y,Z,3.56,0,'door',wallTint);wall(x+1.44*k,y,(z-5+Z)/2,5+Z-z,pi/2,'',wallTint)
- block(X,.31,z-3.33,1.78,.54,2.5,wood,1);box(X,.66,z-3.33,1.86,.23,2.52,white,2);box(X,.84,z-3,1.92,.18,1.83,cloth,12)
+ finishRoom();wall(X,y,Z,3.56,0,'door',wallTint);wall(x+1.44*k,y,(z-5+Z)/2,5+Z-z,pi/2,'',wallTint)
+ mark();block(X,.31,z-3.33,1.78,.54,2.5,wood,1);box(X,.66,z-3.33,1.86,.23,2.52,white,2);box(X,.84,z-3,1.92,.18,1.83,cloth,12)
  for(let j of [-1,1])box(X+j*.43,.88,z-4.18,.75,.19,.47,0xe6dcca,12)
- ward(x-.28*k,0,z-4.37)
- let U=x-(two?2:3.15)*k
+ ward(x+(two?-.97:-.1*k),0,z-4.37)
+ let U=x-(two?1.94:3.12)*k
  block(U,.5,z-4.32,1.78,.94,.91,dark,4);box(U,1,z-4.32,1.9,.08,.99,white,5)
- for(let j of [-1,1]){box(U+j*.43,.5,z-3.84,.8,.81,.05,wallTint);box(U+j*.23,.8,z-3.8,.25,.033,.04,gold)}
+ for(let j of [-1,1]){
+ box(U+j*.44,1.98,z-4.62,.86,.76,.51,wallTint,1)
+ box(U+j*.44,1.98,z-4.35,.75,.64,.055,wood,4);box(U+j*.23,1.77,z-4.3,.18,.035,.045,gold)
+ if(j===1)obj('cab',U+.43,.53,z-3.81,{on:false,slide:0})
+ else {box(U-.43,.52,z-3.84,.79,.85,.05,wallTint);box(U-.24,.75,z-3.8,.23,.04,.044,gold)}
+ }
+ let fridge=two?x+.5:x-1.56*k
+ block(fridge,1.03,z-4.4,1,2.02,.89,0x999fa0,13)
+ obj('cab',fridge,1.03,z-3.91,{fridge:true,local:true,on:false,slide:0})
+
  cone(U,1.05,z-4.21,.19,.14,.3,cloth,13)
  table(U,0,z-1.94,1.39,.73);lamp(U, .85,z-1.94,true)
  if(i%3===0){
@@ -41,6 +59,7 @@ function residence(x,z,i){
  block(X,.37,z+1.95,2.43,.54,.9,dark,1)
  box(X,.89,z+1.56,2.47,.88,.22,cloth,12)
  for(let j of [-1,1]){box(X+j*.55,.68,z+2,1.06,.24,.81,cloth,12);box(X+j*1.16,.75,z+2,.22,.63,.95,cloth,12);box(X+j*.8,1,z+1.91,.45,.45,.26,wallTint,12,0,j*.25)}
+ finishRoom()
  }
  let y=two?6:3
  box(x,y,z,10,.14,10,dark)
@@ -50,6 +69,14 @@ function residence(x,z,i){
  for(let j of [-1,1]){block(x+j*5.9,.55,z,.1,1.1,7,wood,4);for(let a=-3;a<=3;a++)box(x+j*5.9,.62,z+a,.16,1.24,.15,dark,1)}
 }
 function suburbs(){
+ for(let j of [-1,1])for(let a=-52;a<=52;a+=4)for(let axis of [0,1]){
+ let x=axis?a:j*52,z=axis?j*52:a
+ box(x,1.63,z,axis?4.06:.28,3.3,axis?.28:4.06,0x4d4942,4)
+ box(x,3.31,z,axis?4.06:.31,.095,axis?.31:4.06,0xa5acba,2)
+ let X=x+(axis?0:j*5),Z=z+(axis?j*5:0)
+ for(let b=0;b<3;b++)cone(X,b*2,Z,3.1-.68*b,0,5.4+sin(a),0x1d3734,9,7)
+ }
+
  for(let z of [-39,32])for(let x of [-42,-28,-14,0,14,28,42])residence(x,z,homes.length)
  for(let s of [-1,1]){
  for(let z of [-10,5])residence(s*41,z,homes.length)

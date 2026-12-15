@@ -1,6 +1,6 @@
 {
-  "name": "unknown-caller-frozen-nightmare",
-  "version": "3.0.0",
+  "name": "unknown-caller-no-mercy",
+  "version": "3.1.0",
   "private": true,
   "engines": {
     "node": "24.x"
@@ -8,6 +8,6 @@
   "scripts": {
     "build": "node build.js",
     "start": "node server/start.js",
-    "test": "node build.js && node tests/entrances.js && node tests/frozen.js && node tests/world.js && node tests/night.js && node tests/holiday.js && node tests/network.js"
+    "test": "node build.js && node tests/entrances.js && node tests/frozen.js && node tests/world.js && node tests/night.js && node tests/holiday.js && node tests/mercy.js && node tests/network.js"
   }
 }

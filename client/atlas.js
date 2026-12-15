@@ -1,4 +1,5 @@
-dict(`bell|Ring doorbell|Позвонить в дверь|Zili çal
+dict(`onlyStreet|PvP is only available outdoors.|Урон другим игрокам доступен только на улице.|PvP sadece dışarıda kullanılabilir.
+bell|Ring doorbell|Позвонить в дверь|Zili çal
 atlas|District map|Карта района|Semt haritası
 north|NORTH|СЕВЕР|KUZEY
 parkName|PINE PARK|СОСНОВЫЙ ПАРК|ÇAM PARKI

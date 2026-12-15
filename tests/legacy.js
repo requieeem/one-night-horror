@@ -10,7 +10,7 @@ for(let s of [-1,1]){let a=pt(.97,s===1?0:3,4*s);for(let j=0;j<180;j++)move(a,0,
 let a=pt(-1,0,3);for(let j=0;j<90;j++)move(a,-.035,0);check(a.x> -2,'closed')
 target=doors[1];interact(1);check(target.lock,'lock');interact();check(!target.to,'locked stays');interact(1);interact();tick(42);for(let j=0;j<45;j++)move(a,-.035,0);check(a.x< -2,'opened')
 for(let h of hideouts.slice(0,2)){target=h;interact();check(p.hide,'hide');interact();check(!p.hide,'unhide')}
-g.t=g.entry-5;tick(2);target=objs.find(o=>o.type==='power');interact();target=lamps[0];interact();check(!target.on,'light')
+g.blackout=true;tick(2);target=objs.find(o=>o.type==='power');interact();target=lamps[0];interact();check(!target.on,'light')
 target=loot.find(a=>a.i===1);interact();p.hp=40;use();check(p.hp===95,'heal')
 target=loot.find(a=>a.i===6);interact();inspectItem();render(3,.017);resume();writeSave();reset(checkpoint);check(p.bag.includes(6)&&!lamps[0].on,'restore')
 for(let typ of ['radio','relay','tv']){target=objs.find(o=>o.type===typ&&(typ!=='tv'||o.y>3));interact()}

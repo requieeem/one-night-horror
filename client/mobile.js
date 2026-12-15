@@ -95,6 +95,7 @@ function mobile(edit=false){
  b.onpointerdown=a=>{
  if(holds.has(i))return
  b.setPointerCapture(a.pointerId);let h={id:a.pointerId};holds.set(i,h);vibration()
+ if(online&&mine?.dead&&[6,11].includes(i)){netAction(i);return}
  if(i===17)aiming=true
  else if(i===4||i===12)keys[opt.bind[i]]=true
  else if(i===9||i===8||i===6&&target?.type==='door'&&target.hits<4&&!g.ring){
@@ -115,10 +116,10 @@ function touchHUD(){
  let door=o?.type==='door'&&o.hits<4&&!p.hide&&!g.ring
  $('mb19').textContent=door&&o.lock?'◇':'⚿'
  $('mb19').setAttribute('aria-label',T(o?.lock?'unlock':'lock'))
- let visible={18:!p.hide,19:door&&!o.to,4:!opt.autoRun&&!p.hide,5:!p.hide,6:watch||fallen||p.hide||g.ring||o||buddy,8:true,9:true,11:i!=null&&!p.hide,12:p.hide,16:i===9&&p.cell<3&&p.counts?.[10]&&!p.hide,17:i===9&&!p.hide}
- for(let k in visible)$('mb'+k).classList.toggle('dim',!visible[k]||((watch||fallen)&&k!=='6'))
- $('mb6').textContent=watch?'▷':fallen||buddy?'✚':g.ring?'☎':p.hide?'↗':o?.type==='door'?o.hits>=4?'⌁':o.lock?'⚿':o.to?'×':'↗':({loot:'＋',ward:'↓',bed:'↓',light:'☼',switch:'☼',power:'ϟ'})[o?.type]||'◎'
- $('mb11').textContent=icons[i]||'◇'
+ let visible={18:!p.hide,19:door&&!o.to,4:!opt.autoRun&&!p.hide,5:!p.hide,6:watch||fallen||p.hide||g.ring||o||buddy,8:true,9:true,11:watch||!p.hide&&!p.ride,12:p.hide,16:i===9&&p.cell<3&&p.counts?.[10]&&!p.hide,17:i===9&&!p.hide}
+ for(let k in visible)$('mb'+k).classList.toggle('dim',!visible[k]||((watch||fallen)&&k!=='6'&&!(watch&&k==='11')))
+ $('mb6').textContent=watch?'→':fallen||buddy?'✚':g.ring?'☎':p.hide?'↗':o?.type==='door'?o.hits>=4?'⌁':o.lock?'⚿':o.to?'×':'↗':({loot:'＋',ward:'↓',bed:'↓',light:'☼',switch:'☼',power:'ϟ'})[o?.type]||'◎'
+ $('mb11').textContent=watch?'←':icons[i]||'✊'
  if(buddy)$('tip').textContent=T('assist')
 }
 for(let ev of ['pointerdown','pointermove','pointerup','pointercancel','lostpointercapture'])cv.addEventListener(ev,a=>{

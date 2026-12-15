@@ -10,6 +10,8 @@ edit("g.silent=!g.silent;phone()","g.silent=!g.silent;if(online)send('mute',{i:g
 edit("g.vol=+this.value","g.vol=+this.value;if(online)send(\\'vol\\',{i:g.vol})")
 edit("g.flash=!g.flash;phone()","g.flash=!g.flash;if(online)send('flash');phone()")
 
+edit("function phone(){","function phone(){if(online&&mine?.dead)return;if(online&&mine?.callState)return callScreen();")
+edit("btn('atlas',atlas)","(online?btn('contacts',contacts):'')+btn('atlas',atlas)")
 edit("btn('lockPhone'","(online?btn('chat',chat):'')+btn('lockPhone'")
 edit("p.slot=j;bag()","p.slot=j;if(online)send('slot',{i:a});bag()")
 edit("resume();use()})+btn('discard'","resume();if(online)send('use',{i});else use()})+(online?btn('shareItem',team):btn('discard'")
@@ -19,7 +21,7 @@ edit("onkeydown=a=>{","onkeydown=a=>{if(a.target.tagName==='INPUT'&&a.code!=='Es
 edit("p.slot=+a.key-1;msg","p.slot=+a.key-1;if(online)send('slot',{i:p.bag[p.slot]});msg")
 edit("if(mode==='play'&&(!panel||panel==='phone'))","if(online)netFrame(dt);else if(mode==='play'&&(!panel||panel==='phone'))")
 edit("dynamic(t,menu);","dynamic(t,menu);if(online)companions(t);")
-edit("ctx.clearRect(0,0,w,h)","if(panel==='skin')studio(t);ctx.clearRect(0,0,w,h)")
+edit("function render(t,dt){mixSound();","function render(t,dt){mixSound();if(panel==='skin'){switchProgram(true);ctx.clearRect(0,0,vw(),vh());gl.uniform1f(U('fog'),.008);gl.uniform1f(U('tm'),t);gl.uniform1f(U('sky'),1.1);studio(t);return}")
 edit("if(!menu){smoke(w,h);impact(w,h);","if(online)netHUD();if(!menu){smoke(w,h);impact(w,h);")
 edit("p.low?.91:1.62","p.down?.39:p.low?.91:1.62")
 edit("if(p.hide||mode==='end')return","if(p.hide||p.down||mode==='end')return")

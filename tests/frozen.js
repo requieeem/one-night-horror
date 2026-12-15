@@ -20,7 +20,8 @@ let [a,b]=m.players
 Object.assign(a,{x:13.2,y:0,z:.59,in:[0,0,Math.PI,-.5,0,0,1]})
 m.input(a.id,{k:'interact'});m.tick(1/30)
 assert(a.ride&&m.g.bikes[0].owner===a.id,'mount')
-for(let i=0;i<16;i++){m.input(a.id,{k:'move',v:[0,1,Math.PI,0,0,0,i]});m.tick(1/30)}
+for(let i=0;i<25;i++){m.input(a.id,{k:'move',v:[0,1,Math.PI,0,0,0,i]});m.tick(1/30)}
+assert(a.motion==='BICYCLE_RIDING'&&a.gait===0&&a.pedal===m.g.bikes[0].spin*.39&&a.speed<7.61)
 assert(a.z>2&&m.g.bikes[0].spin<0)
 m.input(a.id,{k:'interact'});m.tick(1/30)
 assert(!a.ride&&!m.g.bikes[0].owner)
